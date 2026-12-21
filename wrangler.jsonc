@@ -1,0 +1,60 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "authflared",
+  "main": "worker/src/index.ts",
+  "compatibility_date": "2025-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+
+  // Frontend (built by Vite) is served from the same Worker.
+  "assets": {
+    "directory": "./web/dist",
+    "binding": "ASSETS",
+    // Requests matching these hit the Worker first; everything else is static/SPA.
+    "run_worker_first": ["/api/*", "/realms/*", "/oauth/*", "/.well-known/*", "/discover"],
+    "not_found_handling": "single-page-application"
+  },
+
+  // Serve it on your own domain before registering clients (tokens carry this address as their issuer), for example:
+  // "routes": [{ "pattern": "auth.example.com", "custom_domain": true }],
+
+  "vars": {
+    "ENVIRONMENT": "production",
+    // The sender of password reset and sign-in code emails, e.g. "noreply@mail.example.com". Must be an address on a domain
+    // onboarded to Cloudflare Email Service. Left empty, email features are hidden.
+    "MAIL_FROM": ""
+  },
+
+  // Realms, users, and clients live in D1. `wrangler dev` uses a local SQLite file under .wrangler/ and
+  // ignores database_id. To deploy by hand, run `npx wrangler d1 create authflared` and paste the id it prints here.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "authflared", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+  ],
+
+  // Password reset emails. Sending from this binding needs the sender's domain onboarded to Cloudflare Email Service;
+  // MAIL_FROM (in "vars" above) must be an address on that domain. Optionally restrict the binding with
+  // "allowed_sender_addresses": ["noreply@mail.example.com"].
+  "send_email": [{ "name": "EMAIL" }],
+
+  // The daily audit archive (worker/src/lib/audit-archive.ts). Create the bucket first:
+  //   wrangler r2 bucket create authflared-audit-archive
+  // then add a bucket lock rule on the `audit/` prefix for the retention you need (the `state/` prefix must stay unlocked).
+  "r2_buckets": [
+    { "binding": "AUDIT_ARCHIVE", "bucket_name": "authflared-audit-archive" },
+    // Photos uploaded for sign-in pages. Private: the Worker serves them. Separate from the archive, which may be locked.
+    { "binding": "BRANDING_IMAGES", "bucket_name": "authflared-branding" }
+  ],
+  // 00:15 UTC every day: archives the day that just ended.
+  "triggers": { "crons": ["15 0 * * *"] },
+
+  // Limits how often one client IP can use the "Forgot your password?" form (5 requests per minute).
+  "ratelimits": [
+    { "name": "FORGOT_PASSWORD_LIMITER", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } },
+    // POST /discover (email -> realm): 20 lookups per minute per client IP, so customer domains cannot be walked quickly.
+    { "name": "DISCOVERY_LIMITER", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }
+  ]
+
+  // Add as the project grows (create with `wrangler kv namespace create`):
+  // "kv_namespaces": [{ "binding": "SESSIONS", "id": "<id>" }],
+  // Secrets (e.g. signing keys): `wrangler secret put JWT_PRIVATE_KEY`
+}

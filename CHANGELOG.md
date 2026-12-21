@@ -1,0 +1,31 @@
+# Changelog
+
+All notable changes are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
+project will follow [Semantic Versioning](https://semver.org/) from its first tagged release.
+
+## [Unreleased]
+
+First public preview. AuthFlared is pre-release and has not had an independent security review.
+
+### Added
+
+- `POST /realms/{realm}/permissions/resolve` also takes `{ "user": "<sub>" }`: that active person's current roles and their
+  permissions (404 for anyone unknown, not active, or of another realm).
+- The console shows Service access for any confidential client with the `client_credentials` grant, including applications
+  people sign in to, not only pure service clients.
+- OAuth 2.0 and OpenID Connect provider on Cloudflare Workers with D1: authorization code with PKCE, refresh tokens with
+  rotation and reuse detection, client credentials, discovery, JWKS and revocation.
+- Realms (tenants) with their own users, clients, signing keys, branding and sign-in policy.
+- Single sign-on: a per-realm session cookie lets applications skip the sign-in page (`prompt=none`, `prompt=login`, `max_age`, `auth_time`), and an OpenID Connect logout endpoint ends it.
+- OpenID Connect UserInfo (`/oauth/userinfo`) and OAuth 2.0 token introspection (`/oauth/introspect`), both of which see revocation immediately.
+- Roles: create roles, give them to people, and require them per OAuth client, enforced at sign-in, single sign-on, code exchange, refresh and userinfo. Migration `0013_roles.sql`.
+- TOTP multi-factor authentication with recovery codes, account lockout, invitations and per-client sign-in page design.
+- Password reset: "Forgot your password?" on the sign-in page emails a single-use, one-hour link through Cloudflare Email Service (the `EMAIL` binding; sender set by `MAIL_FROM` in `wrangler.jsonc`), rate limited per IP and answering the same for every address. A service client holding `users:reset_password` can also request a link for its own email. Setting the password ends the person's other sign-ins. Migration `0014_password_resets.sql`.
+- Identity providers: sign in with Google, Microsoft Entra ID or any OpenID Connect provider (authorization code with PKCE, full ID token checks, linking by verified email, optional sign-up). Provider buttons appear on the sign-in page. Migration `0017_identity_providers.sql`.
+- Sign-in page design: a realm default (centered, or a vertical split with a photo, headline and tagline on either side; light, dark or automatic) with a configurator and live preview under Realm branding, and the same designer on each client as an override. Invitation and password pages now follow the realm design. Migration `0018_realm_branding.sql`.
+- Sign in with an email code: add `email_otp` to a realm's `loginMethods` and the sign-in page offers **Email me a sign-in code**. A 6-digit code is emailed (same Cloudflare Email Service as password reset), lives 10 minutes, works once, dies after 5 wrong guesses, and can be re-sent after a minute up to 4 times per sign-in. Only a keyed hash is stored, every address gets the same page whether or not it has an account, and a person with an authenticator (or in a realm that requires MFA) still goes through the second step. Migration `0019_email_codes.sql`.
+- Sign-in page photos can be uploaded (PNG, JPEG or WebP, up to 5 MB) instead of only linked. They are stored in R2 (`BRANDING_IMAGES`, bucket `authflared-branding`) and served from the Worker.
+- Audit log with 90-day retention.
+- Daily audit archive: a Cron Trigger writes each finished day of every realm to R2 (`AUDIT_ARCHIVE`) as gzipped NDJSON with a hash-chained manifest. Events leave D1 only after they are archived and past retention. See the README's Audit log section for setup.
+- Admin API described by an OpenAPI 3.1 document, with an interactive reference at `/api/docs`.
+- Admin console (React) served from the same Worker.

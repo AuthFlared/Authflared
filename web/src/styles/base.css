@@ -1,0 +1,39 @@
+:root {
+  font-family: "DM Sans", system-ui, sans-serif;
+  font-size: 16px;
+  color: #181818;
+  background: #fff;
+  --border: #e8e8e8;
+  --border-soft: #f0f0f0;
+  --muted: #5f6368;
+  --muted-strong: #444;
+  --surface: #fff;
+  --surface-subtle: #fafafa;
+  --dark: #171717;
+  --focus: #2563eb;
+  --success: #2f7d52;
+  --warn: #8a681e;
+  --error: #a13c3c;
+  --sidebar-width: 208px;
+  --topbar-height: 68px;
+  --content-max: 2400px;
+  --gutter: clamp(16px, 2.6vw, 48px);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+button,
+a {
+  font: inherit;
+}
+button {
+  color: inherit;
+}

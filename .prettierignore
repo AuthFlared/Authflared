@@ -1,0 +1,15 @@
+node_modules
+dist
+.wrangler
+package-lock.json
+api/openapi.json
+web/src/api/schema.d.ts
+worker/worker-configuration.d.ts
+migrations
+db
+*.md
+worker/src/views
+worker/test/fixtures
+wrangler.jsonc
+worker/test/unit/views.test.ts
+worker/test/unit/client-branding-views.test.ts

@@ -1,0 +1,348 @@
+/* Resource forms */
+.dialog-wide {
+  width: min(100%, 580px);
+}
+.check-group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+.check-group legend {
+  padding: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.check-hint {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: -4px;
+}
+.check-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.check-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #e2e2e2;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  min-height: 44px;
+}
+.check-option:hover {
+  border-color: #cfcfcf;
+}
+.check-option.is-checked {
+  border-color: #2a2a2a;
+  background: #fafafa;
+}
+.check-option input {
+  margin: 2px 0 0;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  accent-color: #171717;
+}
+.check-option span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.check-option strong {
+  font-size: 12.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.check-option small {
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 12px;
+  border: 1px solid #e2e2e2;
+  border-radius: 8px;
+}
+.toggle-row strong {
+  font-size: 13px;
+}
+.toggle-row p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.form-section {
+  margin: 4px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-soft);
+  font:
+    700 12px Manrope,
+    sans-serif;
+  letter-spacing: 0.02em;
+  color: #444;
+}
+@media (max-width: 560px) {
+  .check-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.check-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  margin-bottom: -4px;
+}
+.check-actions .text-button {
+  min-height: 28px;
+  padding: 2px 4px;
+}
+
+/* List input */
+.list-input-row {
+  display: flex;
+  gap: 8px;
+}
+.list-input-row input {
+  flex: 1;
+  min-width: 0;
+}
+.list-input-row .button {
+  flex: none;
+}
+.list-items {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.list-items li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-subtle);
+}
+.list-items code {
+  font-size: 12.5px;
+  color: #333;
+  overflow-wrap: anywhere;
+}
+.list-items .icon-button {
+  min-width: 32px;
+  min-height: 32px;
+  flex: none;
+}
+.form-section:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.secret-box small {
+  color: var(--muted);
+}
+.secret-box small.secret-warn {
+  color: var(--warn);
+}
+
+/* Collapsed rail: even spacing between the search icon, each group, and the footer */
+.app-shell.sidebar-collapsed .brand-row {
+  padding-bottom: 0;
+}
+
+/* Breadcrumb: even spacing, parent lighter than the current page */
+.topbar-start {
+  gap: 0;
+}
+.breadcrumbs {
+  gap: 8px;
+  margin-left: 2px;
+}
+.crumb-slash {
+  color: #c0c0c0;
+}
+.breadcrumbs strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #1d1d1d;
+}
+.realm-switcher-header .workspace-switcher {
+  padding: 0 8px 0 6px;
+}
+.realm-switcher-header .workspace-copy strong {
+  font-weight: 500;
+  color: #4a4a4a;
+}
+.realm-switcher-header .workspace-switcher > svg {
+  margin-left: 2px;
+}
+
+/* Realm loading, error, and empty states */
+.gate {
+  max-width: 460px;
+  margin: 72px auto 0;
+  padding: 32px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+.gate h1 {
+  margin: 6px 0 0;
+  font:
+    700 22px Manrope,
+    sans-serif;
+  letter-spacing: -0.4px;
+}
+.gate p {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.realm-skeleton {
+  display: block;
+  width: 168px;
+  height: 28px;
+  margin-left: 6px;
+  border-radius: 7px;
+  background: linear-gradient(90deg, #f1f1f1, #f7f7f7, #f1f1f1);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+.settings-error {
+  color: var(--error);
+}
+.row-action-spacer {
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+
+/* Role manager: a large dialog for who holds a role and what it may do */
+.dialog-xl {
+  width: min(100%, 920px);
+}
+.role-manager {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: min(560px, calc(100vh - 160px));
+}
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border-soft);
+}
+.tab {
+  appearance: none;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 12px 12px 10px;
+  font:
+    600 13px Manrope,
+    sans-serif;
+  color: var(--muted);
+  cursor: pointer;
+}
+.tab[aria-selected="true"] {
+  color: #111;
+  border-bottom-color: #111;
+}
+.tab-panel {
+  padding: 16px 20px 20px;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.panel-toolbar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.panel-toolbar .table-search {
+  flex: 1 1 240px;
+}
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.segmented button {
+  appearance: none;
+  border: 0;
+  background: #fff;
+  padding: 7px 12px;
+  font:
+    600 12.5px Manrope,
+    sans-serif;
+  cursor: pointer;
+}
+.segmented button[aria-pressed="true"] {
+  background: #111;
+  color: #fff;
+}
+.person-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 340px;
+  overflow: auto;
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+}
+.person-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-soft);
+  cursor: pointer;
+}
+.person-row:last-child {
+  border-bottom: 0;
+}
+.person-row.is-checked {
+  background: #f6f8ff;
+}
+.person-row strong {
+  display: block;
+  font-size: 13.5px;
+}
+.person-row small {
+  color: var(--muted);
+}
+.panel-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--border-soft);
+  padding-top: 12px;
+}
+.pending-summary {
+  font-size: 13px;
+  color: #5c5c5c;
+}

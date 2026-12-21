@@ -1,0 +1,8 @@
+# `npm run dev` creates .dev.vars with a fresh value if it is missing. Never commit .dev.vars.
+# Encrypts every realm's private signing key in the database. At least 32 characters of randomness, for example:
+#   node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+# In production set it with `npx wrangler secret put SIGNING_KEY_SECRET`. Changing it makes stored keys unreadable.
+SIGNING_KEY_SECRET=
+
+# Optional. Uncomment to try "Forgot your password?" locally. In production MAIL_FROM is set in wrangler.jsonc ("vars").
+# MAIL_FROM=no-reply@auth.example.com

@@ -1,0 +1,12 @@
+node_modules
+dist
+.wrangler
+.dev.vars
+.env*
+worker/worker-configuration.d.ts
+*.log
+.DS_Store
+*.tsbuildinfo
+.cloudflare/
+pnpm-lock.yaml
+pnpm-workspace.yaml

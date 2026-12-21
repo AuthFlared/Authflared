@@ -1,0 +1,304 @@
+/* Sidebar, matching the reference layout */
+.sidebar {
+  background: #fafafa;
+  border-right-color: #e8e8e8;
+}
+.brand-row {
+  padding-bottom: 10px;
+}
+.nav-label {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #7a7a7a;
+  margin: 22px 10px 6px;
+}
+.sidebar-section + .sidebar-section {
+  margin-top: 0;
+}
+.nav-item {
+  min-height: 42px;
+  color: #333;
+  font-size: 14px;
+}
+.nav-item:hover {
+  background: #f1f1f1;
+}
+.nav-item.selected {
+  background: #e9e9e9;
+}
+.sidebar-divider {
+  height: 1px;
+  background: #e6e6e6;
+  margin: 16px 10px;
+}
+.sidebar-footer {
+  border-top: 1px solid #e6e6e6;
+  margin: 10px -14px -14px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+}
+.sidebar-footer .sidebar-toggle {
+  min-width: 36px;
+  min-height: 36px;
+}
+.app-shell.sidebar-collapsed .sidebar-divider {
+  margin: 16px 6px;
+}
+.app-shell.sidebar-collapsed .sidebar-footer {
+  justify-content: center;
+  padding: 10px 6px;
+  margin: 10px -10px -14px;
+}
+.app-shell.sidebar-collapsed .sidebar-footer .sidebar-toggle {
+  width: 100%;
+}
+.app-shell.sidebar-collapsed .profile-button > span.profile-copy,
+.app-shell.sidebar-collapsed .profile-button > svg {
+  display: none;
+}
+.app-shell.sidebar-collapsed .profile-button {
+  justify-content: center;
+  padding: 8px 0 4px;
+}
+.app-shell.sidebar-collapsed .profile-menu .profile-button > span.profile-avatar {
+  margin: 0 auto;
+}
+
+/* Compact sidebar sizing */
+.sidebar {
+  padding: 14px 10px 10px;
+}
+.brand {
+  min-height: 36px;
+  font-size: 16.5px;
+  padding: 2px 6px;
+}
+.brand-row {
+  padding-bottom: 6px;
+}
+.nav-label {
+  font-size: 12px;
+  margin: 14px 8px 4px;
+}
+.primary-nav {
+  gap: 2px;
+}
+.nav-item {
+  min-height: 36px;
+  padding: 6px 10px;
+  gap: 10px;
+  font-size: 13px;
+}
+.nav-item > svg:first-child {
+  width: 16px;
+  height: 16px;
+}
+.nav-count {
+  font-size: 11px;
+}
+.sidebar-divider {
+  margin: 10px 8px;
+}
+.profile-menu .profile-button {
+  padding: 8px 6px 2px;
+  gap: 8px;
+}
+.profile-avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 10.5px;
+}
+.profile-copy strong {
+  font-size: 12.5px;
+}
+.profile-copy small {
+  font-size: 11px;
+}
+.sidebar-footer {
+  margin: 8px -10px -10px;
+  padding: 6px 10px;
+}
+.sidebar-footer .sidebar-toggle {
+  min-width: 32px;
+  min-height: 32px;
+}
+.app-shell.sidebar-collapsed .sidebar {
+  padding: 14px 8px 10px;
+}
+.app-shell.sidebar-collapsed .brand-row .brand {
+  padding: 2px;
+}
+.app-shell.sidebar-collapsed .nav-item {
+  padding: 6px 0;
+}
+.app-shell.sidebar-collapsed .sidebar-footer {
+  margin: 8px -8px -10px;
+  padding: 6px 8px;
+}
+
+/* Smaller sidebar */
+.sidebar {
+  padding: 12px 8px 8px;
+}
+.brand {
+  min-height: 32px;
+  font-size: 15px;
+  gap: 8px;
+  padding: 2px 6px;
+}
+.brand-mark-frame {
+  width: 28px;
+  height: 21px;
+}
+.brand-mark-frame .brand-mark {
+  width: 56px;
+  height: 56px;
+  left: -13px;
+  top: -14px;
+}
+.nav-label {
+  font-size: 11.5px;
+  margin: 12px 8px 3px;
+}
+.primary-nav {
+  gap: 1px;
+}
+.nav-item {
+  min-height: 32px;
+  padding: 5px 9px;
+  gap: 9px;
+  font-size: 12.5px;
+  border-radius: 7px;
+}
+.nav-item > svg:first-child {
+  width: 15px;
+  height: 15px;
+}
+.nav-count {
+  font-size: 10.5px;
+}
+.external-icon {
+  width: 12px;
+  height: 12px;
+}
+.sidebar-divider {
+  margin: 8px 8px;
+}
+.profile-menu .profile-button {
+  padding: 6px 5px 2px;
+  gap: 7px;
+}
+.profile-avatar {
+  width: 26px;
+  height: 26px;
+  font-size: 10px;
+}
+.profile-copy strong {
+  font-size: 12px;
+}
+.profile-copy small {
+  font-size: 10.5px;
+}
+.profile-menu .profile-button > svg {
+  width: 13px;
+  height: 13px;
+}
+.sidebar-footer {
+  margin: 6px -8px -8px;
+  padding: 4px 8px;
+}
+.sidebar-footer .sidebar-toggle {
+  min-width: 28px;
+  min-height: 28px;
+}
+.sidebar-footer .sidebar-toggle svg {
+  width: 15px;
+  height: 15px;
+}
+.app-shell.sidebar-collapsed .sidebar {
+  padding: 12px 6px 8px;
+}
+.app-shell.sidebar-collapsed .nav-item {
+  padding: 5px 0;
+}
+.app-shell.sidebar-collapsed .sidebar-footer {
+  margin: 6px -6px -8px;
+  padding: 4px 6px;
+}
+.profile-popover {
+  min-width: 190px;
+}
+.profile-menu-item {
+  min-height: 34px;
+  font-size: 12.5px;
+}
+
+/* Sidebar sections with descriptions */
+.sidebar-body {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+}
+.primary-nav {
+  display: block;
+}
+.sidebar-section {
+  display: block;
+}
+.sidebar-section + .sidebar-section {
+  margin-top: 2px;
+}
+.nav-label {
+  margin: 12px 8px 0;
+}
+.nav-description {
+  margin: 1px 8px 5px;
+  color: #a3a3a3;
+  font-size: 11px;
+  line-height: 1.35;
+  font-weight: 400;
+}
+.nav-list {
+  display: grid;
+  gap: 1px;
+}
+.app-shell.sidebar-collapsed .nav-description {
+  display: none;
+}
+.app-shell.sidebar-collapsed .nav-label {
+  display: none;
+}
+.app-shell.sidebar-collapsed .sidebar-section + .sidebar-section {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #ececec;
+}
+@media (max-width: 720px) {
+  .nav-description {
+    display: none;
+  }
+  .sidebar-section + .sidebar-section {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #ececec;
+  }
+}
+
+/* Brand: crop the logo tightly to the cloud and center it on the wordmark */
+.brand {
+  align-items: center;
+  line-height: 1;
+}
+.brand-mark-frame {
+  height: 18px;
+}
+.brand-mark-frame .brand-mark {
+  top: -14.5px;
+}
+.brand-name {
+  display: block;
+  line-height: 1;
+}

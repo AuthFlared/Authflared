@@ -1,0 +1,84 @@
+{
+  "name": "authflared",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A lightweight, serverless Identity Provider built on Cloudflare Workers.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "workspaces": [
+    "web"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:web": "npm run dev -w web",
+    "build:web": "npm run build -w web",
+    "deploy": "npm run build:web && wrangler deploy",
+    "typecheck": "tsc -p worker && npm run typecheck -w web",
+    "type-check": "npm run types && npm run typecheck",
+    "types": "wrangler types --path worker/worker-configuration.d.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:worker": "vitest run --project worker",
+    "test:web": "vitest run --project web",
+    "dev:once": "npm run build:web && wrangler dev",
+    "api:spec": "tsx scripts/export-openapi.ts",
+    "api:client": "npx --yes openapi-typescript@7.13.0 api/openapi.json -o web/src/api/schema.d.ts",
+    "api": "npm run api:spec && npm run api:client",
+    "api:check": "npm run api && git diff --exit-code -- api web/src/api",
+    "db:migrate": "wrangler d1 migrations apply authflared --local",
+    "db:seed": "wrangler d1 execute authflared --local --file db/seed.dev.sql",
+    "db:reset": "rm -rf .wrangler/state/v3/d1 && npm run db:migrate && npm run db:seed",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "prepare": "simple-git-hooks"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-pool-workers": "^0.23.0",
+    "@hono/zod-openapi": "^1.6.3",
+    "@scalar/hono-api-reference": "^0.12.11",
+    "hono": "^4.13.13",
+    "lint-staged": "^16.4.0",
+    "prettier": "^3.10.0",
+    "simple-git-hooks": "^2.14.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.11",
+    "wrangler": "^4.149.0",
+    "zod": "^4.6.5"
+  },
+  "overrides": {
+    "wrangler": "$wrangler",
+    "miniflare": "5.20261006.1-alpha"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.4",
+    "uqr": "0.1.2"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "npx lint-staged && npm run type-check",
+    "pre-push": "npm test"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs,json,jsonc,css,html}": "prettier --write"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AuthFlared/AuthFlared.git"
+  },
+  "bugs": {
+    "url": "https://github.com/AuthFlared/AuthFlared/issues"
+  },
+  "homepage": "https://github.com/AuthFlared/AuthFlared#readme",
+  "engines": {
+    "node": ">=24"
+  },
+  "keywords": [
+    "oauth2",
+    "openid-connect",
+    "oidc",
+    "identity-provider",
+    "sso",
+    "cloudflare-workers",
+    "d1"
+  ]
+}

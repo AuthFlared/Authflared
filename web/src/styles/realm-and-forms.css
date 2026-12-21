@@ -1,0 +1,274 @@
+/* Realm branding */
+.workspace-avatar {
+  overflow: hidden;
+}
+.workspace-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.branding-preview {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border-soft);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.branding-preview .workspace-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  font-size: 18px;
+}
+.branding-preview > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.branding-preview strong {
+  font-size: 14px;
+}
+.branding-preview small {
+  color: var(--muted);
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.branding-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.file-button {
+  cursor: pointer;
+}
+.file-button:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.setting-error {
+  padding: 0 20px 12px;
+}
+.setting-footer {
+  padding: 14px 20px;
+}
+.color-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.color-field input[type="color"] {
+  width: 44px;
+  height: 44px;
+  padding: 3px;
+  border: 1px solid #d8d8d8;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+}
+.color-field code {
+  font-size: 12px;
+  color: #555;
+}
+.form-field small {
+  display: block;
+}
+
+/* Profile menu */
+.profile-menu {
+  position: relative;
+  margin-top: auto;
+}
+.profile-menu .profile-button {
+  border-radius: 10px;
+  padding: 12px 8px 4px;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+.profile-menu .profile-button:hover {
+  background: #f7f7f7;
+}
+.profile-menu .profile-button > svg {
+  color: #8b8b8b;
+  flex: none;
+}
+.profile-popover {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 5;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 12px 30px #0002;
+  display: grid;
+  gap: 2px;
+}
+.profile-menu-item {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #222;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.profile-menu-item:hover,
+.profile-menu-item:focus-visible {
+  background: #f5f5f5;
+}
+.profile-menu-danger {
+  color: var(--error);
+}
+.signed-out {
+  max-width: 420px;
+  margin: 64px auto 0;
+  padding: 32px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+.signed-out h1 {
+  margin: 6px 0 0;
+  font:
+    700 22px Manrope,
+    sans-serif;
+  letter-spacing: -0.4px;
+}
+.signed-out p {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+/* Realm switcher in the top bar */
+.topbar-start {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.realm-switcher-header {
+  margin-top: 0;
+  flex: none;
+}
+.realm-switcher-header .workspace-switcher {
+  width: auto;
+  height: 40px;
+  padding: 0 10px 0 6px;
+  gap: 8px;
+  box-shadow: none;
+  border-color: transparent;
+  background: transparent;
+}
+.realm-switcher-header .workspace-switcher:hover,
+.realm-switcher-header .workspace-switcher[aria-expanded="true"] {
+  background: #f5f5f5;
+  border-color: var(--border);
+}
+.realm-switcher-header .workspace-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+.realm-switcher-header .workspace-copy strong {
+  font-size: 13px;
+}
+.realm-switcher-header .workspace-copy small {
+  display: none;
+}
+.realm-switcher-header .realm-menu {
+  left: 0;
+  right: auto;
+  width: auto;
+  min-width: 260px;
+}
+
+/* Register client */
+.form-field textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #d8d8d8;
+  border-radius: 8px;
+  background: #fff;
+  color: #222;
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.5;
+  resize: vertical;
+  min-height: 84px;
+}
+.form-field textarea[aria-invalid="true"],
+.form-field input[aria-invalid="true"] {
+  border-color: var(--error);
+}
+.form-field small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.form-hint {
+  margin: -4px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.form-success {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--success);
+  font-size: 14px;
+  font-weight: 600;
+}
+.secret-box {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-subtle);
+}
+.secret-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #444;
+}
+.secret-box code {
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+  color: #222;
+}
+.secret-box small {
+  color: var(--warn);
+  font-size: 12px;
+}
+@media (max-width: 480px) {
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,6414 @@
+{
+  "openapi": "3.1.0",
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "info": {
+    "title": "AuthFlared API",
+    "version": "0.0.0",
+    "description": "Admin and discovery API for AuthFlared, a serverless identity provider on Cloudflare Workers."
+  },
+  "tags": [
+    {
+      "name": "System",
+      "description": "Service status."
+    },
+    {
+      "name": "Clients",
+      "description": "Applications that sign users in with OAuth 2.0 or OpenID Connect. Every client belongs to exactly one realm."
+    },
+    {
+      "name": "Users",
+      "description": "People who sign in to a realm. Every user belongs to exactly one realm."
+    },
+    {
+      "name": "Audit log",
+      "description": "Who signed in, what changed, and from where, per realm."
+    },
+    {
+      "name": "Realms",
+      "description": "Isolated tenants, each with its own users, clients, keys, and sign-in policy."
+    },
+    {
+      "name": "OpenID Connect",
+      "description": "Discovery metadata for relying parties."
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "An access token issued by the `master` realm to the `admin-console` client. Sign in to the admin console to get one."
+      }
+    },
+    "schemas": {
+      "Health": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok"
+            ],
+            "description": "Always `ok` when the Worker is serving requests."
+          },
+          "environment": {
+            "type": "string",
+            "example": "production",
+            "description": "Value of the ENVIRONMENT variable."
+          }
+        },
+        "required": [
+          "status",
+          "environment"
+        ]
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "realmId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The realm this user belongs to."
+          },
+          "email": {
+            "type": "string"
+          },
+          "emailVerified": {
+            "type": "boolean"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "invited",
+              "disabled"
+            ]
+          },
+          "mfaEnrolled": {
+            "type": "boolean"
+          },
+          "hasPassword": {
+            "type": "boolean",
+            "description": "Whether the user can sign in with a password. The password itself is never returned."
+          },
+          "lastActiveAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "attributes": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "Custom profile attributes."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "realmId",
+          "email",
+          "emailVerified",
+          "displayName",
+          "status",
+          "mfaEnrolled",
+          "hasPassword",
+          "lastActiveAt",
+          "attributes",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "example": "realm_not_found"
+              },
+              "message": {
+                "type": "string"
+              },
+              "issues": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "message"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "RealmList": {
+        "type": "object",
+        "properties": {
+          "realms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Realm"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Matches before limit and offset."
+          }
+        },
+        "required": [
+          "realms",
+          "total"
+        ]
+      },
+      "Realm": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+            "example": "acme-production",
+            "description": "URL slug used in the issuer. Immutable after creation."
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "example": "Production realm"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled"
+            ]
+          },
+          "logoUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 750000,
+            "description": "https URL or data: URL."
+          },
+          "accentColor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "branding": {
+            "$ref": "#/components/schemas/RealmBranding"
+          },
+          "requireMfa": {
+            "type": "boolean"
+          },
+          "allowRegistration": {
+            "type": "boolean"
+          },
+          "passwordMinLength": {
+            "type": "integer",
+            "minimum": 8,
+            "maximum": 128
+          },
+          "loginMethods": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "password",
+                "passkey",
+                "social",
+                "email_otp"
+              ]
+            },
+            "minItems": 1,
+            "description": "Extra ways to sign in. `email_otp` adds \"Email me a sign-in code\" to the sign-in page; it needs email sending to be set up. Passwords always work."
+          },
+          "allowedEmailDomains": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 253
+            },
+            "maxItems": 100,
+            "description": "Empty means any domain."
+          },
+          "sessionIdleTimeout": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 2592000,
+            "description": "Seconds."
+          },
+          "sessionMaxLifetime": {
+            "type": "integer",
+            "minimum": 300,
+            "maximum": 7776000,
+            "description": "Seconds."
+          },
+          "accessTokenTtl": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 86400,
+            "description": "Seconds."
+          },
+          "refreshTokenTtl": {
+            "type": "integer",
+            "minimum": 300,
+            "maximum": 31536000,
+            "description": "Seconds."
+          },
+          "refreshTokenRotation": {
+            "type": "boolean"
+          },
+          "emailProvider": {
+            "type": "string",
+            "enum": [
+              "none",
+              "resend",
+              "ses",
+              "smtp"
+            ]
+          },
+          "emailFrom": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "emailSettings": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "displayName",
+          "status",
+          "logoUrl",
+          "accentColor",
+          "branding",
+          "requireMfa",
+          "allowRegistration",
+          "passwordMinLength",
+          "loginMethods",
+          "allowedEmailDomains",
+          "sessionIdleTimeout",
+          "sessionMaxLifetime",
+          "accessTokenTtl",
+          "refreshTokenTtl",
+          "refreshTokenRotation",
+          "emailProvider",
+          "emailFrom",
+          "emailSettings",
+          "settings",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "RealmBranding": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "layout": {
+            "type": "string",
+            "enum": [
+              "centered",
+              "split-left",
+              "split-right"
+            ],
+            "description": "`centered` is one card in the middle of the page. `split-left` and `split-right` put an image panel beside the form (hidden on phones)."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "light",
+              "dark",
+              "auto"
+            ],
+            "description": "`light` or `dark` always; `auto` follows the visitor's device."
+          },
+          "heroImageUrl": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "The image in the split layout's panel: an https URL, or the `url` of an uploaded photo."
+          },
+          "heroHeadline": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "heroTagline": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "additionalProperties": false,
+        "description": "The default sign-in page design for this realm. Null is the plain centered card."
+      },
+      "CreateRealm": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+            "example": "acme-production",
+            "description": "URL slug used in the issuer. Immutable after creation."
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "example": "Production realm"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled"
+            ]
+          },
+          "logoUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 750000,
+            "description": "https URL or data: URL."
+          },
+          "accentColor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "branding": {
+            "$ref": "#/components/schemas/RealmBranding"
+          },
+          "requireMfa": {
+            "type": "boolean"
+          },
+          "allowRegistration": {
+            "type": "boolean"
+          },
+          "passwordMinLength": {
+            "type": "integer",
+            "minimum": 8,
+            "maximum": 128
+          },
+          "loginMethods": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "password",
+                "passkey",
+                "social",
+                "email_otp"
+              ]
+            },
+            "minItems": 1,
+            "description": "Extra ways to sign in. `email_otp` adds \"Email me a sign-in code\" to the sign-in page; it needs email sending to be set up. Passwords always work."
+          },
+          "allowedEmailDomains": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 253
+            },
+            "maxItems": 100,
+            "description": "Empty means any domain."
+          },
+          "sessionIdleTimeout": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 2592000,
+            "description": "Seconds."
+          },
+          "sessionMaxLifetime": {
+            "type": "integer",
+            "minimum": 300,
+            "maximum": 7776000,
+            "description": "Seconds."
+          },
+          "accessTokenTtl": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 86400,
+            "description": "Seconds."
+          },
+          "refreshTokenTtl": {
+            "type": "integer",
+            "minimum": 300,
+            "maximum": 31536000,
+            "description": "Seconds."
+          },
+          "refreshTokenRotation": {
+            "type": "boolean"
+          },
+          "emailProvider": {
+            "type": "string",
+            "enum": [
+              "none",
+              "resend",
+              "ses",
+              "smtp"
+            ]
+          },
+          "emailFrom": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "emailSettings": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "name",
+          "displayName"
+        ],
+        "additionalProperties": false
+      },
+      "UpdateRealm": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "example": "Production realm"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled"
+            ]
+          },
+          "logoUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 750000,
+            "description": "https URL or data: URL."
+          },
+          "accentColor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "branding": {
+            "$ref": "#/components/schemas/RealmBranding"
+          },
+          "requireMfa": {
+            "type": "boolean"
+          },
+          "allowRegistration": {
+            "type": "boolean"
+          },
+          "passwordMinLength": {
+            "type": "integer",
+            "minimum": 8,
+            "maximum": 128
+          },
+          "loginMethods": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "password",
+                "passkey",
+                "social",
+                "email_otp"
+              ]
+            },
+            "minItems": 1,
+            "description": "Extra ways to sign in. `email_otp` adds \"Email me a sign-in code\" to the sign-in page; it needs email sending to be set up. Passwords always work."
+          },
+          "allowedEmailDomains": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 253
+            },
+            "maxItems": 100,
+            "description": "Empty means any domain."
+          },
+          "sessionIdleTimeout": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 2592000,
+            "description": "Seconds."
+          },
+          "sessionMaxLifetime": {
+            "type": "integer",
+            "minimum": 300,
+            "maximum": 7776000,
+            "description": "Seconds."
+          },
+          "accessTokenTtl": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 86400,
+            "description": "Seconds."
+          },
+          "refreshTokenTtl": {
+            "type": "integer",
+            "minimum": 300,
+            "maximum": 31536000,
+            "description": "Seconds."
+          },
+          "refreshTokenRotation": {
+            "type": "boolean"
+          },
+          "emailProvider": {
+            "type": "string",
+            "enum": [
+              "none",
+              "resend",
+              "ses",
+              "smtp"
+            ]
+          },
+          "emailFrom": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "emailSettings": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "additionalProperties": false
+      },
+      "UserList": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/User"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Matches before limit and offset."
+          }
+        },
+        "required": [
+          "users",
+          "total"
+        ]
+      },
+      "UserSummary": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "active": {
+            "type": "integer"
+          },
+          "invited": {
+            "type": "integer"
+          },
+          "disabled": {
+            "type": "integer"
+          },
+          "mfaEnrolled": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "active",
+          "invited",
+          "disabled",
+          "mfaEnrolled"
+        ]
+      },
+      "CreateUser": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "example": "mia.chen@acme.co",
+            "description": "Stored lowercase; unique within the realm."
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "example": "Mia Chen",
+            "description": "Defaults to the part of the email before the @."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "invited",
+              "disabled"
+            ],
+            "description": "Defaults to `invited`."
+          },
+          "emailVerified": {
+            "type": "boolean"
+          },
+          "attributes": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "Custom profile attributes."
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "additionalProperties": false
+      },
+      "UpdateUser": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "example": "mia.chen@acme.co",
+            "description": "Stored lowercase; unique within the realm."
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "example": "Mia Chen"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "invited",
+              "disabled"
+            ]
+          },
+          "emailVerified": {
+            "type": "boolean"
+          },
+          "attributes": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "Custom profile attributes."
+          }
+        },
+        "additionalProperties": false
+      },
+      "SetPassword": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "description": "At least the realm's minimum password length."
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "additionalProperties": false
+      },
+      "ClientList": {
+        "type": "object",
+        "properties": {
+          "clients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Client"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Matches before limit and offset."
+          }
+        },
+        "required": [
+          "clients",
+          "total"
+        ]
+      },
+      "Client": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "realmId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The realm this client belongs to."
+          },
+          "clientId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "protocol": {
+            "type": "string",
+            "enum": [
+              "oidc",
+              "oauth2"
+            ],
+            "description": "`oidc` is OpenID Connect; `oauth2` is plain OAuth 2.0."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "confidential",
+              "public"
+            ],
+            "description": "Confidential clients keep a secret on a server. Public clients (SPAs, mobile apps) cannot, and must use PKCE."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "enabled",
+              "disabled"
+            ]
+          },
+          "redirectUris": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "grantTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "authorization_code",
+                "refresh_token",
+                "client_credentials"
+              ]
+            }
+          },
+          "requirePkce": {
+            "type": "boolean"
+          },
+          "branding": {
+            "$ref": "#/components/schemas/ClientBranding"
+          },
+          "hasSecret": {
+            "type": "boolean"
+          },
+          "secretLast4": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Last four characters of the secret, to tell secrets apart. The secret itself is never returned again."
+          },
+          "secretRotatedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "realmId",
+          "clientId",
+          "name",
+          "description",
+          "protocol",
+          "type",
+          "status",
+          "redirectUris",
+          "grantTypes",
+          "requirePkce",
+          "branding",
+          "hasSecret",
+          "secretLast4",
+          "secretRotatedAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "ClientBranding": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "layout": {
+            "type": "string",
+            "enum": [
+              "centered",
+              "split-left",
+              "split-right"
+            ],
+            "description": "`centered` is one card in the middle of the page. `split-left` and `split-right` put an image panel beside the form (hidden on phones)."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "light",
+              "dark",
+              "auto"
+            ],
+            "description": "`light` or `dark` always; `auto` follows the visitor's device."
+          },
+          "accentColor": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "logoUrl": {
+            "type": "string",
+            "maxLength": 200000,
+            "description": "https URL or small data: image. Overrides the realm's logo."
+          },
+          "heroImageUrl": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "The image in the split layout's panel: an https URL, or the `url` of an uploaded photo."
+          },
+          "heroHeadline": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "heroTagline": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "additionalProperties": false,
+        "description": "This client's sign-in page design, or null to use the realm's."
+      },
+      "ClientSummary": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "integer"
+          },
+          "disabled": {
+            "type": "integer"
+          },
+          "oidc": {
+            "type": "integer"
+          },
+          "confidential": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "enabled",
+          "disabled",
+          "oidc",
+          "confidential"
+        ]
+      },
+      "ClientWithSecret": {
+        "type": "object",
+        "properties": {
+          "client": {
+            "$ref": "#/components/schemas/Client"
+          },
+          "secret": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The client secret, shown only in this response. Null for public clients."
+          }
+        },
+        "required": [
+          "client",
+          "secret"
+        ]
+      },
+      "CreateClient": {
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{1,98}[a-z0-9]$",
+            "example": "acme-dashboard-web",
+            "description": "The OAuth client_id. Unique within the realm and immutable."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "example": "Acme dashboard"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "protocol": {
+            "type": "string",
+            "enum": [
+              "oidc",
+              "oauth2"
+            ],
+            "description": "Defaults to `oidc`."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "confidential",
+              "public"
+            ],
+            "description": "Defaults to `confidential`. Cannot be changed later."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "enabled",
+              "disabled"
+            ],
+            "description": "Defaults to `enabled`."
+          },
+          "redirectUris": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 2048
+            },
+            "maxItems": 20,
+            "description": "Where users may be sent after signing in. Exact match only."
+          },
+          "grantTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "authorization_code",
+                "refresh_token",
+                "client_credentials"
+              ]
+            },
+            "maxItems": 3,
+            "description": "Defaults to `authorization_code` and `refresh_token`."
+          },
+          "requirePkce": {
+            "type": "boolean",
+            "description": "Defaults to true. Always true for public clients."
+          },
+          "branding": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "layout": {
+                "type": "string",
+                "enum": [
+                  "centered",
+                  "split-left",
+                  "split-right"
+                ],
+                "description": "`centered` is one card in the middle of the page. `split-left` and `split-right` put an image panel beside the form (hidden on phones)."
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "light",
+                  "dark",
+                  "auto"
+                ],
+                "description": "`light` or `dark` always; `auto` follows the visitor's device."
+              },
+              "accentColor": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "logoUrl": {
+                "type": "string",
+                "maxLength": 200000,
+                "description": "https URL or small data: image. Overrides the realm's logo."
+              },
+              "heroImageUrl": {
+                "type": "string",
+                "maxLength": 2048,
+                "description": "The image in the split layout's panel: an https URL, or the `url` of an uploaded photo."
+              },
+              "heroHeadline": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "heroTagline": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "additionalProperties": false,
+            "description": "Sign-in page design. Omit or null to use the realm's."
+          }
+        },
+        "required": [
+          "clientId",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "UpdateClient": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "example": "Acme dashboard"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "enabled",
+              "disabled"
+            ]
+          },
+          "redirectUris": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 2048
+            },
+            "maxItems": 20,
+            "description": "Where users may be sent after signing in. Exact match only."
+          },
+          "grantTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "authorization_code",
+                "refresh_token",
+                "client_credentials"
+              ]
+            },
+            "maxItems": 3
+          },
+          "requirePkce": {
+            "type": "boolean"
+          },
+          "branding": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClientBranding"
+              },
+              {
+                "description": "Replaces the whole design; null clears it back to the realm's."
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "ServiceScopes": {
+        "type": "object",
+        "properties": {
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "scopes"
+        ],
+        "additionalProperties": false,
+        "description": "What a confidential client may ask for with the client_credentials grant. Only names AuthFlared knows are accepted (service scopes in a normal realm, the admin scope in master). Empty means the grant yields nothing."
+      },
+      "BrandingImage": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "example": "/realms/acme/branding/0000000000000000000000000000000000000000000000000000000000000000.jpg"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
+      "AuditEventList": {
+        "type": "object",
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditEvent"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Matches before limit and offset."
+          }
+        },
+        "required": [
+          "events",
+          "total"
+        ]
+      },
+      "AuditEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "authentication",
+              "admin"
+            ],
+            "description": "`authentication` for sign-ins and token activity, `admin` for changes made through the admin API."
+          },
+          "type": {
+            "type": "string",
+            "example": "login",
+            "description": "What happened: `login`, `token`, `refresh`, `logout`, `authorize`, `admin_access`, or `<thing>.<action>` such as `user.create`."
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "success",
+              "failure"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "wrong_password",
+            "description": "Why it failed. Null for successes."
+          },
+          "actorId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The user who signed in, or the administrator who made the change."
+          },
+          "actorEmail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For a failed sign-in this is the email that was typed, whether or not it belongs to a user."
+          },
+          "clientId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The OAuth client's public id."
+          },
+          "targetType": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "user"
+          },
+          "targetId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "targetLabel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A readable name for the target, such as a user's email."
+          },
+          "ip": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "203.0.113.7"
+          },
+          "country": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "IN",
+            "description": "Two-letter country code from Cloudflare, when known."
+          },
+          "userAgent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "Short extra facts, for example the fields an update changed. Never secrets."
+          }
+        },
+        "required": [
+          "id",
+          "occurredAt",
+          "category",
+          "type",
+          "outcome",
+          "reason",
+          "actorId",
+          "actorEmail",
+          "clientId",
+          "targetType",
+          "targetId",
+          "targetLabel",
+          "ip",
+          "country",
+          "userAgent",
+          "details"
+        ]
+      },
+      "AuditSummary": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "succeeded": {
+            "type": "integer"
+          },
+          "failed": {
+            "type": "integer"
+          },
+          "uniqueIps": {
+            "type": "integer",
+            "description": "Distinct IP addresses seen."
+          }
+        },
+        "required": [
+          "total",
+          "succeeded",
+          "failed",
+          "uniqueIps"
+        ]
+      },
+      "RoleList": {
+        "type": "object",
+        "properties": {
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Role"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Matches before limit and offset."
+          }
+        },
+        "required": [
+          "roles",
+          "total"
+        ]
+      },
+      "Role": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "realmId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[a-z0-9][a-z0-9._-]*$",
+            "example": "hr",
+            "description": "Unique within the realm and immutable, because applications' rules refer to it."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "example": "People operations"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "realmId",
+          "name",
+          "description",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "CreateRole": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[a-z0-9][a-z0-9._-]*$",
+            "example": "hr",
+            "description": "Unique within the realm and immutable, because applications' rules refer to it."
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "People operations"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "UpdateRole": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "example": "People operations"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RoleMembers": {
+        "type": "object",
+        "properties": {
+          "userIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Matches before limit and offset."
+          }
+        },
+        "required": [
+          "userIds",
+          "total"
+        ]
+      },
+      "RoleSet": {
+        "type": "object",
+        "properties": {
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Role"
+            }
+          }
+        },
+        "required": [
+          "roles"
+        ]
+      },
+      "SetRoles": {
+        "type": "object",
+        "properties": {
+          "roleIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 50
+          }
+        },
+        "required": [
+          "roleIds"
+        ],
+        "additionalProperties": false,
+        "description": "The complete list. Roles not listed are removed."
+      },
+      "RolePermissions": {
+        "type": "object",
+        "properties": {
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^(\\*|[a-z0-9][a-z0-9._:*/-]*)$",
+              "example": "com.example.inspections.read-inspections:all",
+              "description": "Defined and checked by a service; AuthFlared never interprets it. A trailing `.*` or `:*` is a prefix wildcard, and `*` alone grants everything."
+            },
+            "maxItems": 200
+          }
+        },
+        "required": [
+          "permissions"
+        ]
+      },
+      "SetPermissions": {
+        "type": "object",
+        "properties": {
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^(\\*|[a-z0-9][a-z0-9._:*/-]*)$",
+              "example": "com.example.inspections.read-inspections:all",
+              "description": "Defined and checked by a service; AuthFlared never interprets it. A trailing `.*` or `:*` is a prefix wildcard, and `*` alone grants everything."
+            },
+            "maxItems": 200
+          }
+        },
+        "required": [
+          "permissions"
+        ],
+        "additionalProperties": false,
+        "description": "The complete list. Permissions not listed are removed."
+      },
+      "IdentityProviderList": {
+        "type": "object",
+        "properties": {
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IdentityProvider"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Matches before limit and offset."
+          }
+        },
+        "required": [
+          "providers",
+          "total"
+        ]
+      },
+      "IdentityProvider": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "realmId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "alias": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "example": "company-sso",
+            "description": "Appears in the sign-in address. Unique within the realm and immutable."
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "example": "Company SSO",
+            "description": "The label on the sign-in button."
+          },
+          "issuer": {
+            "type": "string",
+            "example": "https://accounts.example.com",
+            "description": "The OpenID Connect issuer. Discovery is read from `{issuer}/.well-known/openid-configuration`."
+          },
+          "clientId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "example": "authflared"
+          },
+          "hasClientSecret": {
+            "type": "boolean"
+          },
+          "scopes": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "enabled",
+              "disabled"
+            ]
+          },
+          "allowSignUp": {
+            "type": "boolean",
+            "description": "Create an account for someone the realm does not know yet. Off, only people who already have an account can sign in this way."
+          },
+          "linkedUsers": {
+            "type": "integer",
+            "description": "People who have signed in with this provider."
+          },
+          "redirectUri": {
+            "type": "string",
+            "format": "uri",
+            "description": "Register this address with the provider as an allowed redirect URI."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "realmId",
+          "alias",
+          "displayName",
+          "issuer",
+          "clientId",
+          "hasClientSecret",
+          "scopes",
+          "status",
+          "allowSignUp",
+          "linkedUsers",
+          "redirectUri",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "CreateIdentityProvider": {
+        "type": "object",
+        "properties": {
+          "alias": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "example": "company-sso",
+            "description": "Appears in the sign-in address. Unique within the realm and immutable."
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "example": "Company SSO",
+            "description": "The label on the sign-in button."
+          },
+          "issuer": {
+            "type": "string",
+            "example": "https://accounts.example.com",
+            "description": "The OpenID Connect issuer. Discovery is read from `{issuer}/.well-known/openid-configuration`."
+          },
+          "clientId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "example": "authflared"
+          },
+          "clientSecret": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "Write-only. Sealed before it is stored and never returned."
+          },
+          "scopes": {
+            "type": "string",
+            "maxLength": 256,
+            "example": "openid email profile",
+            "description": "`openid` is always requested."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "enabled",
+              "disabled"
+            ]
+          },
+          "allowSignUp": {
+            "type": "boolean",
+            "description": "Create an account for someone the realm does not know yet. Off, only people who already have an account can sign in this way."
+          }
+        },
+        "required": [
+          "alias",
+          "displayName",
+          "issuer",
+          "clientId",
+          "clientSecret"
+        ],
+        "additionalProperties": false
+      },
+      "UpdateIdentityProvider": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "example": "Company SSO",
+            "description": "The label on the sign-in button."
+          },
+          "issuer": {
+            "type": "string",
+            "example": "https://accounts.example.com",
+            "description": "The OpenID Connect issuer. Discovery is read from `{issuer}/.well-known/openid-configuration`."
+          },
+          "clientId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "example": "authflared"
+          },
+          "clientSecret": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "Required when the issuer or client id changes: a stored secret is never sent to a new place."
+          },
+          "scopes": {
+            "type": "string",
+            "maxLength": 256,
+            "example": "openid email profile",
+            "description": "`openid` is always requested."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "enabled",
+              "disabled"
+            ]
+          },
+          "allowSignUp": {
+            "type": "boolean",
+            "description": "Create an account for someone the realm does not know yet. Off, only people who already have an account can sign in this way."
+          }
+        },
+        "additionalProperties": false
+      },
+      "RealmDomainList": {
+        "type": "object",
+        "properties": {
+          "domains": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RealmDomain"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Matches before limit and offset."
+          }
+        },
+        "required": [
+          "domains",
+          "total"
+        ]
+      },
+      "RealmDomain": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "realmId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "domain": {
+            "type": "string",
+            "example": "example.com",
+            "description": "An email domain. Everyone whose email ends in @<domain> is sent to this realm to sign in."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "realmId",
+          "domain",
+          "createdAt"
+        ]
+      },
+      "CreateRealmDomain": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string",
+            "example": "example.com",
+            "description": "An email domain. Everyone whose email ends in @<domain> is sent to this realm to sign in."
+          }
+        },
+        "required": [
+          "domain"
+        ]
+      },
+      "SessionList": {
+        "type": "object",
+        "properties": {
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Session"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Matches before limit and offset."
+          }
+        },
+        "required": [
+          "sessions",
+          "total"
+        ]
+      },
+      "Session": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "mfa": {
+            "type": "boolean",
+            "description": "Whether a second factor was part of the sign-in."
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the person proved who they are."
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the maximum lifetime ends the session, however active."
+          }
+        },
+        "required": [
+          "id",
+          "userId",
+          "email",
+          "displayName",
+          "mfa",
+          "startedAt",
+          "lastSeenAt",
+          "expiresAt"
+        ]
+      },
+      "OpenIdConfiguration": {
+        "type": "object",
+        "properties": {
+          "issuer": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://auth.example.com/realms/acme-production"
+          },
+          "authorization_endpoint": {
+            "type": "string",
+            "format": "uri"
+          },
+          "token_endpoint": {
+            "type": "string",
+            "format": "uri"
+          },
+          "userinfo_endpoint": {
+            "type": "string",
+            "format": "uri"
+          },
+          "jwks_uri": {
+            "type": "string",
+            "format": "uri"
+          },
+          "revocation_endpoint": {
+            "type": "string",
+            "format": "uri"
+          },
+          "end_session_endpoint": {
+            "type": "string",
+            "format": "uri"
+          },
+          "introspection_endpoint": {
+            "type": "string",
+            "format": "uri"
+          },
+          "introspection_endpoint_auth_methods_supported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "response_types_supported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "grant_types_supported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "subject_types_supported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "id_token_signing_alg_values_supported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "token_endpoint_auth_methods_supported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "code_challenge_methods_supported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "scopes_supported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "claims_supported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "issuer",
+          "authorization_endpoint",
+          "token_endpoint",
+          "userinfo_endpoint",
+          "jwks_uri",
+          "revocation_endpoint",
+          "end_session_endpoint",
+          "introspection_endpoint",
+          "introspection_endpoint_auth_methods_supported",
+          "response_types_supported",
+          "grant_types_supported",
+          "subject_types_supported",
+          "id_token_signing_alg_values_supported",
+          "token_endpoint_auth_methods_supported",
+          "code_challenge_methods_supported",
+          "scopes_supported",
+          "claims_supported"
+        ]
+      },
+      "DiscoverResult": {
+        "type": "object",
+        "properties": {
+          "realm": {
+            "type": "string",
+            "example": "acme-production"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "issuer": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://auth.example.com/realms/acme-production"
+          },
+          "authorizationEndpoint": {
+            "type": "string",
+            "format": "uri",
+            "description": "Send the person here (with your client's usual parameters and login_hint=<email>)."
+          }
+        },
+        "required": [
+          "realm",
+          "displayName",
+          "issuer",
+          "authorizationEndpoint"
+        ]
+      },
+      "DiscoverRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 320,
+            "example": "someone@example.com"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      }
+    },
+    "parameters": {}
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "operationId": "getHealth",
+        "tags": [
+          "System"
+        ],
+        "summary": "Health check",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The API is up.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me": {
+      "get": {
+        "operationId": "getMe",
+        "tags": [
+          "System"
+        ],
+        "summary": "Get the signed-in administrator",
+        "responses": {
+          "200": {
+            "description": "The administrator the access token belongs to.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms": {
+      "get": {
+        "operationId": "listRealms",
+        "tags": [
+          "Realms"
+        ],
+        "summary": "List realms",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "Items per page."
+            },
+            "required": false,
+            "description": "Items per page.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "default": 0,
+              "description": "Items to skip."
+            },
+            "required": false,
+            "description": "Items to skip.",
+            "name": "offset",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Realms, oldest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RealmList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createRealm",
+        "tags": [
+          "Realms"
+        ],
+        "summary": "Create a realm",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRealm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The created realm.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Realm"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The resource already exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{name}": {
+      "get": {
+        "operationId": "getRealm",
+        "tags": [
+          "Realms"
+        ],
+        "summary": "Get a realm",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "name",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The realm.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Realm"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateRealm",
+        "tags": [
+          "Realms"
+        ],
+        "summary": "Update a realm",
+        "description": "Changes only the fields you send. The realm name is immutable.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "name",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRealm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated realm.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Realm"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The resource already exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteRealm",
+        "tags": [
+          "Realms"
+        ],
+        "summary": "Delete a realm",
+        "description": "Permanently deletes the realm. This cannot be undone.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "name",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The resource already exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/users": {
+      "get": {
+        "operationId": "listUsers",
+        "tags": [
+          "Users"
+        ],
+        "summary": "List users in a realm",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "Items per page."
+            },
+            "required": false,
+            "description": "Items per page.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "default": 0,
+              "description": "Items to skip."
+            },
+            "required": false,
+            "description": "Items to skip.",
+            "name": "offset",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "description": "Matches part of the email or display name."
+            },
+            "required": false,
+            "description": "Matches part of the email or display name.",
+            "name": "search",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "invited",
+                "disabled"
+              ]
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Users, newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createUser",
+        "tags": [
+          "Users"
+        ],
+        "summary": "Create a user",
+        "description": "Creates the user in the realm from the URL. The email must be unique within that realm.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUser"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The created user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The resource already exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/users/summary": {
+      "get": {
+        "operationId": "getUserSummary",
+        "tags": [
+          "Users"
+        ],
+        "summary": "Count users by status",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Counts for the whole realm.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/users/{id}": {
+      "get": {
+        "operationId": "getUser",
+        "tags": [
+          "Users"
+        ],
+        "summary": "Get a user",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateUser",
+        "tags": [
+          "Users"
+        ],
+        "summary": "Update a user",
+        "description": "Changes only the fields you send.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUser"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The resource already exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteUser",
+        "tags": [
+          "Users"
+        ],
+        "summary": "Delete a user",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The resource already exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/users/{id}/reset-mfa": {
+      "post": {
+        "operationId": "resetUserMfa",
+        "tags": [
+          "Users"
+        ],
+        "summary": "Reset a user's MFA enrollment",
+        "description": "Removes the user's authenticator and recovery codes. If the realm requires MFA, the user must enroll again at their next sign-in. Use this when someone has lost their device and their recovery codes.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The user, no longer enrolled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/users/{id}/password": {
+      "post": {
+        "operationId": "setUserPassword",
+        "tags": [
+          "Users"
+        ],
+        "summary": "Set a user's password",
+        "description": "Replaces the password and clears any sign-in lockout. The password must be at least the realm's minimum length. It is stored only as a salted hash.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPassword"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The password was set."
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/clients": {
+      "get": {
+        "operationId": "listClients",
+        "tags": [
+          "Clients"
+        ],
+        "summary": "List clients in a realm",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "Items per page."
+            },
+            "required": false,
+            "description": "Items per page.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "default": 0,
+              "description": "Items to skip."
+            },
+            "required": false,
+            "description": "Items to skip.",
+            "name": "offset",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "description": "Matches part of the client ID or name."
+            },
+            "required": false,
+            "description": "Matches part of the client ID or name.",
+            "name": "search",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "enabled",
+                "disabled"
+              ]
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "oidc",
+                "oauth2"
+              ],
+              "description": "`oidc` is OpenID Connect; `oauth2` is plain OAuth 2.0."
+            },
+            "required": false,
+            "description": "`oidc` is OpenID Connect; `oauth2` is plain OAuth 2.0.",
+            "name": "protocol",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Clients, newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createClient",
+        "tags": [
+          "Clients"
+        ],
+        "summary": "Register a client",
+        "description": "Confidential clients get a secret, returned once in this response and stored only as a hash. Public clients have none.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateClient"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The client, and its secret if it has one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientWithSecret"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is authenticated but not allowed to do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The resource already exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/clients/summary": {
+      "get": {
+        "operationId": "getClientSummary",
+        "tags": [
+          "Clients"
+        ],
+        "summary": "Count clients",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Counts for the whole realm.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/clients/{id}": {
+      "get": {
+        "operationId": "getClient",
+        "tags": [
+          "Clients"
+        ],
+        "summary": "Get a client",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The client. The secret is never included.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Client"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateClient",
+        "tags": [
+          "Clients"
+        ],
+        "summary": "Update a client",
+        "description": "Changes only the fields you send. The client ID, protocol, and type are fixed at creation.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateClient"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated client.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Client"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteClient",
+        "tags": [
+          "Clients"
+        ],
+        "summary": "Delete a client",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/clients/{id}/rotate-secret": {
+      "post": {
+        "operationId": "rotateClientSecret",
+        "tags": [
+          "Clients"
+        ],
+        "summary": "Rotate a client's secret",
+        "description": "Generates a new secret and invalidates the old one immediately. The new secret is returned once.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The client and its new secret.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientWithSecret"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is authenticated but not allowed to do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/clients/{id}/service-scopes": {
+      "get": {
+        "operationId": "getClientServiceScopes",
+        "tags": [
+          "Clients"
+        ],
+        "summary": "What a service client may ask for",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The allow-list.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceScopes"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "setClientServiceScopes",
+        "tags": [
+          "Clients"
+        ],
+        "summary": "Set what a service client may ask for",
+        "description": "Replaces the whole list. Only for confidential clients that use the client_credentials grant. A machine caller (CI) may only manage service clients and may only grant permissions:read.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceScopes"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The allow-list now in force.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceScopes"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is authenticated but not allowed to do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/branding/images": {
+      "post": {
+        "operationId": "uploadBrandingImage",
+        "tags": [
+          "Realms"
+        ],
+        "summary": "Upload a sign-in page photo",
+        "description": "The body is the image itself: PNG, JPEG or WebP, up to 5 MB. Put the returned `url` in the `heroImageUrl` of a realm's or client's branding.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Where the photo is served.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandingImage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The image is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not a PNG, JPEG or WebP image.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/events": {
+      "get": {
+        "operationId": "listAuditEvents",
+        "tags": [
+          "Audit log"
+        ],
+        "summary": "List audit events in a realm",
+        "description": "Newest first. Sign-ins, token activity and logouts (`authentication`) and changes made through the admin API (`admin`), with the IP address, country and user agent they came from. Events are kept for 90 days.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "Items per page."
+            },
+            "required": false,
+            "description": "Items per page.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "default": 0,
+              "description": "Items to skip."
+            },
+            "required": false,
+            "description": "Items to skip.",
+            "name": "offset",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "authentication",
+                "admin"
+              ]
+            },
+            "required": false,
+            "name": "category",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "success",
+                "failure"
+              ]
+            },
+            "required": false,
+            "name": "outcome",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "description": "Exact event type, e.g. `login`."
+            },
+            "required": false,
+            "description": "Exact event type, e.g. `login`.",
+            "name": "type",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "description": "Matches the actor, client, target, IP address, event type or reason."
+            },
+            "required": false,
+            "description": "Matches the actor, client, target, IP address, event type or reason.",
+            "name": "search",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of events.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditEventList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/events/summary": {
+      "get": {
+        "operationId": "getAuditSummary",
+        "tags": [
+          "Audit log"
+        ],
+        "summary": "Count audit events in the last 24 hours",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Counts for the last 24 hours.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/roles": {
+      "get": {
+        "operationId": "listRoles",
+        "tags": [
+          "Roles"
+        ],
+        "summary": "List roles in a realm",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "Items per page."
+            },
+            "required": false,
+            "description": "Items per page.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "default": 0,
+              "description": "Items to skip."
+            },
+            "required": false,
+            "description": "Items to skip.",
+            "name": "offset",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Roles, newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createRole",
+        "tags": [
+          "Roles"
+        ],
+        "summary": "Create a role",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRole"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The role.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Role"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The resource already exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/roles/{id}": {
+      "get": {
+        "operationId": "getRole",
+        "tags": [
+          "Roles"
+        ],
+        "summary": "Get a role",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The role.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Role"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateRole",
+        "tags": [
+          "Roles"
+        ],
+        "summary": "Update a role",
+        "description": "Only the description can change. The name is fixed, because applications' rules refer to it.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRole"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated role.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Role"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteRole",
+        "tags": [
+          "Roles"
+        ],
+        "summary": "Delete a role",
+        "description": "Removes the role from everyone who holds it. Refused with 409 while an application requires it, because deleting it would open that application to everyone: change the application's roles first.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The resource already exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/roles/{id}/members": {
+      "get": {
+        "operationId": "listRoleMembers",
+        "tags": [
+          "Roles"
+        ],
+        "summary": "List the people who hold a role",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "Items per page."
+            },
+            "required": false,
+            "description": "Items per page.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "default": 0,
+              "description": "Items to skip."
+            },
+            "required": false,
+            "description": "Items to skip.",
+            "name": "offset",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "User ids.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleMembers"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/users/{id}/roles": {
+      "get": {
+        "operationId": "getUserRoles",
+        "tags": [
+          "Roles"
+        ],
+        "summary": "List a person's roles",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The roles the person holds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleSet"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/users/{id}/roles/{roleId}": {
+      "put": {
+        "operationId": "assignUserRole",
+        "tags": [
+          "Roles"
+        ],
+        "summary": "Give a person a role",
+        "description": "Idempotent: giving a role the person already holds changes nothing.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "roleId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The person holds the role."
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeUserRole",
+        "tags": [
+          "Roles"
+        ],
+        "summary": "Take a role from a person",
+        "description": "They lose access to applications that required it as soon as they next sign in or ask for a token. Tokens already issued stay valid until they expire.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "roleId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The person no longer holds the role."
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/clients/{id}/roles": {
+      "get": {
+        "operationId": "getClientRoles",
+        "tags": [
+          "Roles"
+        ],
+        "summary": "The roles a client requires",
+        "description": "Empty means anyone who is active in the realm may use it.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Required roles.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleSet"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "setClientRoles",
+        "tags": [
+          "Roles"
+        ],
+        "summary": "Set the roles a client requires",
+        "description": "Replaces the whole list. A person needs at least one of these roles to sign in to the application, or to get a token for it. An empty list opens it to everyone in the realm.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetRoles"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The roles now required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleSet"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/clients/{id}/service-roles": {
+      "get": {
+        "operationId": "getClientServiceRoles",
+        "tags": [
+          "Roles"
+        ],
+        "summary": "The roles a service client holds",
+        "description": "Not the roles a person needs to use the client (see /roles). These are the roles the client's own client_credentials token carries in its `roles` claim.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Held roles.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleSet"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "setClientServiceRoles",
+        "tags": [
+          "Roles"
+        ],
+        "summary": "Set the roles a service client holds",
+        "description": "Replaces the whole list. Takes effect on the next token the client requests.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetRoles"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The roles now held.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleSet"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/roles/{id}/permissions": {
+      "get": {
+        "operationId": "getRolePermissions",
+        "tags": [
+          "Roles"
+        ],
+        "summary": "What a role may do",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The role's permissions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolePermissions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "setRolePermissions",
+        "tags": [
+          "Roles"
+        ],
+        "summary": "Set what a role may do",
+        "description": "Replaces the whole list. People and service clients holding the role get these in the `permissions` claim of their next access token (and refresh).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPermissions"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The permissions now granted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolePermissions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/identity-providers": {
+      "get": {
+        "operationId": "listIdentityProviders",
+        "tags": [
+          "Identity providers"
+        ],
+        "summary": "List identity providers in a realm",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "Items per page."
+            },
+            "required": false,
+            "description": "Items per page.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "default": 0,
+              "description": "Items to skip."
+            },
+            "required": false,
+            "description": "Items to skip.",
+            "name": "offset",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Identity providers, newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityProviderList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createIdentityProvider",
+        "tags": [
+          "Identity providers"
+        ],
+        "summary": "Add an identity provider",
+        "description": "Registers an OpenID Connect provider. Register the returned `redirectUri` with the provider before people try to sign in.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateIdentityProvider"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The identity provider.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityProvider"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The resource already exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Identity providers cannot be used here (the master realm), or the Worker has no secret to seal client secrets with.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/identity-providers/{id}": {
+      "get": {
+        "operationId": "getIdentityProvider",
+        "tags": [
+          "Identity providers"
+        ],
+        "summary": "Get an identity provider",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The identity provider.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityProvider"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateIdentityProvider",
+        "tags": [
+          "Identity providers"
+        ],
+        "summary": "Update an identity provider",
+        "description": "Changing the issuer or client id needs the client secret in the same request.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateIdentityProvider"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The identity provider.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityProvider"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Identity providers cannot be used here (the master realm), or the Worker has no secret to seal client secrets with.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteIdentityProvider",
+        "tags": [
+          "Identity providers"
+        ],
+        "summary": "Delete an identity provider",
+        "description": "Removes the links from its accounts to people. Nobody is deleted; people with a password can still sign in.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/domains": {
+      "get": {
+        "operationId": "listRealmDomains",
+        "tags": [
+          "Realm domains"
+        ],
+        "summary": "List a realm's email domains",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "Items per page."
+            },
+            "required": false,
+            "description": "Items per page.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "default": 0,
+              "description": "Items to skip."
+            },
+            "required": false,
+            "description": "Items to skip.",
+            "name": "offset",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Domains, newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RealmDomainList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createRealmDomain",
+        "tags": [
+          "Realm domains"
+        ],
+        "summary": "Add an email domain to a realm",
+        "description": "From now on, POST /discover sends everyone whose email ends in @<domain> to this realm. A domain belongs to one realm only. Only administrators can add domains, so a domain is trusted as soon as it is added.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRealmDomain"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The domain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RealmDomain"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The resource already exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/domains/{id}": {
+      "delete": {
+        "operationId": "deleteRealmDomain",
+        "tags": [
+          "Realm domains"
+        ],
+        "summary": "Remove an email domain from a realm",
+        "description": "Discovery stops answering for the domain. Nobody is signed out and no account changes.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed."
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/sessions": {
+      "get": {
+        "operationId": "listSessions",
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "List signed-in sessions",
+        "description": "Sessions that have not expired or gone idle, most recent sign-in first.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "Items per page."
+            },
+            "required": false,
+            "description": "Items per page.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "default": 0,
+              "description": "Items to skip."
+            },
+            "required": false,
+            "description": "Items to skip.",
+            "name": "offset",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active sessions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/sessions/{id}": {
+      "delete": {
+        "operationId": "revokeSession",
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "End a session",
+        "description": "The person must sign in again the next time an application sends them to the authorize endpoint. Tokens already issued stay valid until they expire.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The session is over."
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/realms/{realm}/.well-known/openid-configuration": {
+      "get": {
+        "operationId": "getOpenIdConfiguration",
+        "tags": [
+          "OpenID Connect"
+        ],
+        "summary": "OpenID Connect discovery document for a realm",
+        "description": "The issuer is this server's origin plus `/realms/{realm}`. A disabled realm has no discovery document.",
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Discovery metadata.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenIdConfiguration"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/discover": {
+      "post": {
+        "operationId": "discoverRealm",
+        "tags": [
+          "Realm domains"
+        ],
+        "summary": "Find the realm for an email address",
+        "description": "Identifier-first sign-in: an app asks for the email first, then sends the person to the realm that owns its domain. Answers only for a domain an administrator added to an active realm. Rate limited per client IP.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscoverRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The realm to sign in to.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscoverResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No realm owns this email's domain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many lookups from this address; try again in a minute.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {}
+}

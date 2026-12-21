@@ -1,0 +1,318 @@
+/* The sign-in page designer (realm branding and per-client design) and its live preview. */
+.designer {
+  display: grid;
+  gap: 18px;
+}
+.designer-group {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.designer-group legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.designer-hint {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.layout-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.layout-tile {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  text-align: left;
+  padding: 10px;
+  cursor: pointer;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.layout-tile strong {
+  font-size: 13px;
+}
+.layout-tile small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.layout-tile:hover {
+  border-color: #bdbdbd;
+}
+.layout-tile:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.layout-tile-on {
+  border-color: var(--dark);
+  box-shadow: 0 0 0 1px var(--dark);
+}
+.tile-art {
+  display: grid;
+  width: 100%;
+  height: 46px;
+  gap: 3px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface-subtle);
+  grid-template-columns: 1fr 1fr;
+}
+.tile-art i {
+  display: block;
+  border-radius: 3px;
+  background: #d7d7d7;
+}
+.tile-art i:last-child {
+  background: #efefef;
+}
+.tile-split-right i:first-child {
+  background: #efefef;
+}
+.tile-split-right i:last-child {
+  background: #9ca3af;
+}
+.tile-split-left i:first-child {
+  background: #9ca3af;
+}
+.tile-centered {
+  grid-template-columns: 1fr;
+  place-items: center;
+}
+.tile-centered i:first-child {
+  width: 46%;
+  height: 70%;
+  background: #fff;
+  border: 1px solid #d7d7d7;
+}
+.tile-centered i:last-child {
+  display: none;
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  width: fit-content;
+  max-width: 100%;
+}
+.segment {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  color: var(--muted-strong);
+  cursor: pointer;
+}
+.segment-on {
+  background: var(--surface);
+  color: var(--dark);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+}
+.segment:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.branding-designer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 420px);
+  gap: 24px;
+  align-items: start;
+  padding: 4px 0 8px;
+}
+.branding-designer-preview {
+  position: sticky;
+  top: 16px;
+  display: grid;
+  gap: 8px;
+}
+.branding-designer-preview > small {
+  color: var(--muted);
+  font-size: 12px;
+}
+@media (max-width: 960px) {
+  .branding-designer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .branding-designer-preview {
+    position: static;
+    order: -1;
+  }
+}
+@media (max-width: 560px) {
+  .layout-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The preview is a miniature page: a fixed 16:10 frame. */
+.login-preview {
+  --pv-bg: #f4f4f5;
+  --pv-card: #fff;
+  --pv-text: #171717;
+  --pv-line: #e4e4e7;
+  display: grid;
+  grid-template-columns: 1fr;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--pv-bg);
+  color: var(--pv-text);
+  font-size: 9px;
+}
+.login-preview.pv-dark {
+  --pv-bg: #0f1012;
+  --pv-card: #18191c;
+  --pv-text: #f4f4f5;
+  --pv-line: #34363b;
+}
+.login-preview.pv-split {
+  grid-template-columns: 1fr 1fr;
+}
+.pv-panel {
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  min-width: 0;
+  background: var(--pv-bg);
+}
+.pv-split .pv-panel {
+  background: var(--pv-card);
+}
+.pv-card {
+  display: grid;
+  gap: 5px;
+  width: min(78%, 150px);
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--pv-card);
+  border: 1px solid var(--pv-line);
+}
+.pv-split .pv-card {
+  border: 0;
+  padding: 0;
+  width: 76%;
+}
+.pv-mark {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+.pv-logo {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  border-radius: 3px;
+}
+.pv-name {
+  font-size: 8px;
+  opacity: 0.7;
+  font-weight: 500;
+}
+.pv-input {
+  height: 10px;
+  border-radius: 3px;
+  border: 1px solid var(--pv-line);
+}
+.pv-button {
+  height: 11px;
+  display: grid;
+  place-items: center;
+  border-radius: 3px;
+  font-size: 6px;
+  font-weight: 600;
+}
+.pv-hero {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  min-width: 0;
+}
+.pv-hero img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pv-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.82), rgb(0 0 0 / 0.5) 55%, rgb(0 0 0 / 0.18));
+}
+.pv-hero-text {
+  position: relative;
+  display: grid;
+  gap: 3px;
+  padding: 12px;
+  width: 100%;
+  color: #fff;
+}
+.pv-hero:not(:has(img)) .pv-hero-text {
+  color: inherit;
+}
+.pv-hero-text strong {
+  font-size: 11px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.pv-hero-text span {
+  font-size: 7px;
+  opacity: 0.9;
+  overflow-wrap: anywhere;
+}
+
+.design-section {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0 14px;
+}
+.design-section > summary {
+  cursor: pointer;
+  padding: 12px 0;
+  font-weight: 600;
+  font-size: 14px;
+}
+.design-section[open] > summary {
+  border-bottom: 1px solid var(--border-soft);
+  margin-bottom: 10px;
+}
+.design-section .branding-designer {
+  grid-template-columns: minmax(0, 1fr);
+  padding-bottom: 14px;
+}
+.design-section .branding-designer-preview {
+  position: static;
+  order: -1;
+}
+
+.photo-upload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.photo-upload .form-error {
+  flex-basis: 100%;
+  margin: 0;
+}
