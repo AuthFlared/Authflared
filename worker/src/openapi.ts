@@ -19,9 +19,9 @@ export function registerOpenApi(app: OpenAPIHono<AppEnv>) {
     // Admin-only by default. The public paths opt out in their own route definitions.
     security: [{ bearer: [] }],
     info: {
-      title: "AuthFlared API",
+      title: "Authflared API",
       version: "0.0.0",
-      description: "Admin and discovery API for AuthFlared, a serverless identity provider on Cloudflare Workers.",
+      description: "Admin and discovery API for Authflared, a serverless identity provider on Cloudflare Workers.",
     },
     tags: [
       { name: "System", description: "Service status." },

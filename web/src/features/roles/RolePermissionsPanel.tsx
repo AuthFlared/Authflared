@@ -3,7 +3,7 @@ import { Check } from "lucide-react";
 import { Button, ListInput, LoadingState } from "@/components/ui";
 import { MAX_ROLE_PERMISSIONS, permissionProblem, rolePermissions, type Role } from "./useRoles";
 
-/** What a role may do. Permissions are strings a service defines and checks; AuthFlared stores them and never interprets them. */
+/** What a role may do. Permissions are strings a service defines and checks; Authflared stores them and never interprets them. */
 export function RolePermissionsPanel({
   realm,
   role,

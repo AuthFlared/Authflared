@@ -1,4 +1,4 @@
-# AuthFlared Worker
+# Authflared Worker
 
 The identity provider itself: a single Cloudflare Worker built with [Hono](https://hono.dev) and
 `@hono/zod-openapi`, storing data in D1. It serves the admin API, the OAuth 2.0 / OIDC endpoints, the hosted sign-in

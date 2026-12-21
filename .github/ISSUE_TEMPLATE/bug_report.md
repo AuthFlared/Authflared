@@ -17,6 +17,6 @@ labels: bug
 
 **Environment**
 
-- AuthFlared commit or version:
+- Authflared commit or version:
 - Where it runs (Cloudflare, `wrangler dev`):
 - Node version (if local):

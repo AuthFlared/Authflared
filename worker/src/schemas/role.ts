@@ -76,7 +76,7 @@ const PermissionName = z
   .openapi({
     example: "com.example.inspections.read-inspections:all",
     description:
-      "Defined and checked by a service; AuthFlared never interprets it. A trailing `.*` or `:*` is a prefix wildcard, and `*` alone grants everything.",
+      "Defined and checked by a service; Authflared never interprets it. A trailing `.*` or `:*` is a prefix wildcard, and `*` alone grants everything.",
   });
 
 export const RolePermissionsSchema = z

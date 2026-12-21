@@ -186,5 +186,5 @@ export const ServiceScopesSchema = z
   .strict()
   .openapi("ServiceScopes", {
     description:
-      "What a confidential client may ask for with the client_credentials grant. Only names AuthFlared knows are accepted (service scopes in a normal realm, the admin scope in master). Empty means the grant yields nothing.",
+      "What a confidential client may ask for with the client_credentials grant. Only names Authflared knows are accepted (service scopes in a normal realm, the admin scope in master). Empty means the grant yields nothing.",
   });

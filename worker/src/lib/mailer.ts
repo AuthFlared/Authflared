@@ -1,4 +1,4 @@
-// Outgoing email through Cloudflare Email Service (the `EMAIL` send_email binding in wrangler.jsonc). AuthFlared only sends
+// Outgoing email through Cloudflare Email Service (the `EMAIL` send_email binding in wrangler.jsonc). Authflared only sends
 // password reset links, so this does one thing: deliver a plain-text message. It never throws and never logs an address or a
 // link, because both identify a person.
 export type Mail = { to: string; fromName: string; subject: string; text: string };

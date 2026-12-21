@@ -75,7 +75,7 @@ INSERT INTO users (id, realm_id, email, email_verified, display_name, status, pa
   ON CONFLICT (realm_id, email) DO UPDATE SET status = 'active', password_hash = excluded.password_hash, password_updated_at = excluded.password_updated_at, failed_login_count = 0, locked_until = NULL;
 
 INSERT INTO clients (id, realm_id, client_id, name, description, protocol, client_type, redirect_uris, grant_types, require_pkce)
-  SELECT '${randomUUID()}', id, 'admin-console', 'Admin console', 'The AuthFlared admin console', 'oidc', 'public', '${redirectUris}', '["authorization_code","refresh_token"]', 1 FROM realms WHERE name = 'master'
+  SELECT '${randomUUID()}', id, 'admin-console', 'Admin console', 'The Authflared admin console', 'oidc', 'public', '${redirectUris}', '["authorization_code","refresh_token"]', 1 FROM realms WHERE name = 'master'
   ON CONFLICT (realm_id, client_id) DO UPDATE SET redirect_uris = excluded.redirect_uris, status = 'enabled';
 `;
 

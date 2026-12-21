@@ -61,7 +61,7 @@ export function DocumentationPage({ goTo }: { goTo: (page: Page) => void }) {
       <section className="docs-links">
         <h2>Reference</h2>
         <a href="/api/docs" target="_blank" rel="noreferrer">
-          AuthFlared API reference <ExternalLink size={15} />
+          Authflared API reference <ExternalLink size={15} />
         </a>
         <a href="/api/openapi.json" target="_blank" rel="noreferrer">
           OpenAPI document (JSON) <ExternalLink size={15} />

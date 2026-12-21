@@ -6,9 +6,9 @@
     }
   ],
   "info": {
-    "title": "AuthFlared API",
+    "title": "Authflared API",
     "version": "0.0.0",
-    "description": "Admin and discovery API for AuthFlared, a serverless identity provider on Cloudflare Workers."
+    "description": "Admin and discovery API for Authflared, a serverless identity provider on Cloudflare Workers."
   },
   "tags": [
     {
@@ -1238,7 +1238,7 @@
           "scopes"
         ],
         "additionalProperties": false,
-        "description": "What a confidential client may ask for with the client_credentials grant. Only names AuthFlared knows are accepted (service scopes in a normal realm, the admin scope in master). Empty means the grant yields nothing."
+        "description": "What a confidential client may ask for with the client_credentials grant. Only names Authflared knows are accepted (service scopes in a normal realm, the admin scope in master). Empty means the grant yields nothing."
       },
       "BrandingImage": {
         "type": "object",
@@ -1584,7 +1584,7 @@
               "maxLength": 128,
               "pattern": "^(\\*|[a-z0-9][a-z0-9._:*/-]*)$",
               "example": "com.example.inspections.read-inspections:all",
-              "description": "Defined and checked by a service; AuthFlared never interprets it. A trailing `.*` or `:*` is a prefix wildcard, and `*` alone grants everything."
+              "description": "Defined and checked by a service; Authflared never interprets it. A trailing `.*` or `:*` is a prefix wildcard, and `*` alone grants everything."
             },
             "maxItems": 200
           }
@@ -1604,7 +1604,7 @@
               "maxLength": 128,
               "pattern": "^(\\*|[a-z0-9][a-z0-9._:*/-]*)$",
               "example": "com.example.inspections.read-inspections:all",
-              "description": "Defined and checked by a service; AuthFlared never interprets it. A trailing `.*` or `:*` is a prefix wildcard, and `*` alone grants everything."
+              "description": "Defined and checked by a service; Authflared never interprets it. A trailing `.*` or `:*` is a prefix wildcard, and `*` alone grants everything."
             },
             "maxItems": 200
           }

@@ -1,7 +1,7 @@
-# AuthFlared admin console
+# Authflared admin console
 
 The React single-page app for managing realms, clients, users, and the audit log. It is built with Vite and served by the
-AuthFlared Worker from the same origin (see `assets` in the root `wrangler.jsonc`). It talks to the Worker only through the
+Authflared Worker from the same origin (see `assets` in the root `wrangler.jsonc`). It talks to the Worker only through the
 typed API client generated from `api/openapi.json`.
 
 ## Develop

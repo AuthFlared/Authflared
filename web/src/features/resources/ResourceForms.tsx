@@ -73,7 +73,7 @@ export function WebhookForm({ onCreate, onDone, onCancel }: FormContext<Webhook>
         <SecretBox
           label="Signing secret"
           value={created.secret}
-          note="Use it to verify the X-AuthFlared-Signature header on each delivery. It won't be shown again."
+          note="Use it to verify the X-Authflared-Signature header on each delivery. It won't be shown again."
           warn
         />
       </Success>
@@ -82,7 +82,7 @@ export function WebhookForm({ onCreate, onDone, onCancel }: FormContext<Webhook>
 
   return (
     <form className="dialog-form" onSubmit={submit} noValidate>
-      <p>AuthFlared sends a signed JSON POST to this URL whenever a selected event happens in this realm.</p>
+      <p>Authflared sends a signed JSON POST to this URL whenever a selected event happens in this realm.</p>
       <p className="form-section">Destination</p>
       <FormField
         label="Endpoint URL"

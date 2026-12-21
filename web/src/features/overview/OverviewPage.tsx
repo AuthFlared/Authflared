@@ -69,8 +69,8 @@ export function OverviewPage({ status, goTo }: { status: string; goTo: (page: Pa
               {healthy
                 ? "Your realm is ready to authenticate requests."
                 : checking
-                  ? "Checking the AuthFlared health endpoint."
-                  : "Could not reach the AuthFlared health endpoint."}
+                  ? "Checking the Authflared health endpoint."
+                  : "Could not reach the Authflared health endpoint."}
             </span>
           </div>
         </div>

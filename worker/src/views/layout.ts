@@ -3,7 +3,7 @@ import { FORCE_DARK_CSS, FORCE_LIGHT_CSS, SPLIT_CSS, STYLES } from "./styles";
 import { accentCss, AUTHFLARED_MARK, safeHeroUrl, safeLogoUrl, type Branding } from "./theme";
 
 /**
- * The head of the card: the realm's own logo if it has one, otherwise the AuthFlared mark, followed by the realm's name.
+ * The head of the card: the realm's own logo if it has one, otherwise the Authflared mark, followed by the realm's name.
  * The images are decorative (the name is right beside them), so they have empty alt text.
  */
 const brand = ({ displayName }: Branding, customLogo: string | null) => {
@@ -13,11 +13,11 @@ const brand = ({ displayName }: Branding, customLogo: string | null) => {
   return html`<div class="brand">${mark}<span class="brand-name">${displayName}</span></div>`;
 };
 
-/** "Secured by AuthFlared". When the realm shows its own logo up top, the AuthFlared mark moves here so it is still on the page. */
+/** "Secured by Authflared". When the realm shows its own logo up top, the Authflared mark moves here so it is still on the page. */
 const footer = (customLogo: string | null) =>
   customLogo
-    ? html`<p class="footer"><img class="footer-mark" src="${AUTHFLARED_MARK}" alt="" width="23" height="14" /><span>Secured by AuthFlared</span></p>`
-    : html`<p class="footer">Secured by AuthFlared</p>`;
+    ? html`<p class="footer"><img class="footer-mark" src="${AUTHFLARED_MARK}" alt="" width="23" height="14" /><span>Secured by Authflared</span></p>`
+    : html`<p class="footer">Secured by Authflared</p>`;
 
 /** The hero panel of a split layout: the client's image (if any) under a dark scrim, with its headline and tagline. */
 const hero = (branding: Branding) => {

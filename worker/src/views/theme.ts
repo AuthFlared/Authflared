@@ -1,6 +1,6 @@
 // Turns a realm's branding into something safe to put on a page.
 
-/** The AuthFlared mark, served from the app's static assets (a small trimmed copy of the full logo). */
+/** The Authflared mark, served from the app's static assets (a small trimmed copy of the full logo). */
 export const AUTHFLARED_MARK = "/assets/authflared-mark.png";
 
 import { HEX_COLOR, IMAGE_DATA_URL, isHeroImage, type ClientBranding, type Layout, type Mode } from "../domain/client-branding";

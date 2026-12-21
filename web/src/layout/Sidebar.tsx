@@ -126,12 +126,12 @@ export function Sidebar({
             event.preventDefault();
             onNavigate("Overview");
           }}
-          aria-label="AuthFlared overview"
+          aria-label="Authflared overview"
         >
           <span className="brand-mark-frame" aria-hidden="true">
             <img className="brand-mark" src="/assets/authflared-logo.png" alt="" />
           </span>
-          <span className="brand-name">AuthFlared</span>
+          <span className="brand-name">Authflared</span>
         </a>
       </div>
       <div id="sidebar-body" className="sidebar-body">

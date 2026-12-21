@@ -14,7 +14,7 @@ export function registerDocs(app: OpenAPIHono<AppEnv>) {
     DOCS_PATH,
     Scalar({
       url: OPENAPI_PATH,
-      pageTitle: "AuthFlared API reference",
+      pageTitle: "Authflared API reference",
       cdn: SCALAR_CDN,
       // Self-hosted identity provider: no telemetry and none of Scalar's cloud upsell widgets.
       telemetry: false,

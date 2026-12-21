@@ -88,7 +88,7 @@ export function stop(
   return renderPage(
     c,
     errorPage({ title, message, icon }),
-    realm ? brandingOf(realm) : { displayName: "AuthFlared", logoUrl: null, accentColor: null },
+    realm ? brandingOf(realm) : { displayName: "Authflared", logoUrl: null, accentColor: null },
     { status },
   );
 }

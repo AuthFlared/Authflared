@@ -57,7 +57,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
           <h1 id="gate-title">Signing you in…</h1>
           <p className="loading-line">
             <Spinner />
-            Taking you to the AuthFlared sign-in page.
+            Taking you to the Authflared sign-in page.
           </p>
         </>
       )}

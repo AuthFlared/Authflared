@@ -4,7 +4,7 @@ Guidance for AI coding agents (and a quick orientation for people) working in th
 
 ## What this is
 
-AuthFlared is an OAuth 2.0 / OpenID Connect identity provider that runs as one Cloudflare Worker with a D1 database.
+Authflared is an OAuth 2.0 / OpenID Connect identity provider that runs as one Cloudflare Worker with a D1 database.
 It also serves its own React admin console from the same origin. It is pre-release; read `SECURITY.md` before changing
 anything security-sensitive.
 

@@ -16,7 +16,7 @@ const notFound = (name: string) => ({
 const masterProtected = (action: string) => ({
   error: {
     code: "realm_protected" as const,
-    message: `The "${MASTER_REALM}" realm signs administrators in to AuthFlared and cannot be ${action}.`,
+    message: `The "${MASTER_REALM}" realm signs administrators in to Authflared and cannot be ${action}.`,
   },
 });
 

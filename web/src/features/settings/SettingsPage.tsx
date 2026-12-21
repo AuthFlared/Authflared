@@ -39,7 +39,7 @@ const EMAIL_LABELS: Record<EmailProvider, string> = {
 const EMAIL_FIELDS: Record<EmailProvider, EmailField[]> = {
   resend: [
     { label: "Resend API key", hint: "Stored as a Worker secret, never in the realm.", secret: true },
-    { label: "From address", hint: "e.g. AuthFlared <noreply@acme.co>", from: true },
+    { label: "From address", hint: "e.g. Authflared <noreply@acme.co>", from: true },
   ],
   ses: [
     { label: "AWS region", hint: "e.g. us-east-1", key: "region" },

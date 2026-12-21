@@ -63,7 +63,7 @@ it("serves an interactive API reference that reads the published document", asyn
   expect(res.headers.get("content-type")).toContain("text/html");
   const html = await res.text();
   expect(html).toContain(OPENAPI_PATH);
-  expect(html).toContain("AuthFlared API reference");
+  expect(html).toContain("Authflared API reference");
 });
 
 it("documents the 401 every admin route can answer, and marks public routes as needing no token", async () => {

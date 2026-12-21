@@ -3,4 +3,4 @@
 -- INSERT OR IGNORE allows this migration to be run multiple times safely.
 
 INSERT OR IGNORE INTO realms (id, name, display_name, require_mfa)
-VALUES ('0b1c2d3e-0000-4000-8000-000000000000', 'master', 'AuthFlared Admin', 0);
+VALUES ('0b1c2d3e-0000-4000-8000-000000000000', 'master', 'Authflared Admin', 0);

@@ -1,4 +1,4 @@
-// The realm whose users administer AuthFlared, and the OAuth client the admin console signs in with.
+// The realm whose users administer Authflared, and the OAuth client the admin console signs in with.
 export const MASTER_REALM = "master";
 export const ADMIN_CLIENT_ID = "admin-console";
 

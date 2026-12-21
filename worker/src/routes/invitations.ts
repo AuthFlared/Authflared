@@ -15,7 +15,7 @@ import { brandingOf } from "../views/realm-branding";
 //   POST /realms/{realm}/invitations     a trusted application (a service client holding users:invite) asks for an invitation
 //   GET  /realms/{realm}/invite/{token}  the page the person opens from the email the application sent them
 //   POST /realms/{realm}/invite/{token}  sets the password and activates the account
-// The application, not AuthFlared, emails the link, so the address is only ever "verified" by someone who received it.
+// The application, not Authflared, emails the link, so the address is only ever "verified" by someone who received it.
 // An invitation never touches a person who is active, disabled, or has signed in before: those users get no link.
 // Plain Hono rather than OpenAPI routes, like the other machine and browser endpoints.
 

@@ -1,7 +1,7 @@
 -- Local development data only. Applied by `npm run db:seed` (and by `npm run dev`); never run against production.
 -- INSERT OR IGNORE keeps it safe to run repeatedly.
 INSERT OR IGNORE INTO realms (id, name, display_name, require_mfa) VALUES
-  ('0b1c2d3e-0000-4000-8000-000000000000', 'master',          'AuthFlared Admin',  0),
+  ('0b1c2d3e-0000-4000-8000-000000000000', 'master',          'Authflared Admin',  0),
   ('0b1c2d3e-0001-4000-8000-000000000001', 'acme-production', 'Production realm', 1),
   ('0b1c2d3e-0002-4000-8000-000000000002', 'acme-staging',    'Staging realm',    0),
   ('0b1c2d3e-0003-4000-8000-000000000003', 'acme-sandbox',    'Sandbox realm',    0);
@@ -27,7 +27,7 @@ INSERT OR IGNORE INTO users (id, realm_id, email, email_verified, display_name, 
 
 -- Admin console client (public, PKCE required). Redirect URIs for local development.
 INSERT OR IGNORE INTO clients (id, realm_id, client_id, name, description, protocol, client_type, redirect_uris, grant_types, require_pkce, secret_hash, secret_last4, secret_rotated_at)
-  SELECT '2b000000-0000-4000-8000-000000000000', id, 'admin-console', 'AuthFlared Admin Console', 'Admin UI', 'oidc', 'public', '["http://localhost:5173/admin/callback","http://localhost:8787/admin/callback"]', '["authorization_code","refresh_token"]', 1, NULL, NULL, NULL FROM realms WHERE name = 'master';
+  SELECT '2b000000-0000-4000-8000-000000000000', id, 'admin-console', 'Authflared Admin Console', 'Admin UI', 'oidc', 'public', '["http://localhost:5173/admin/callback","http://localhost:8787/admin/callback"]', '["authorization_code","refresh_token"]', 1, NULL, NULL, NULL FROM realms WHERE name = 'master';
 
 -- Demo clients, one statement each (see the note above about D1's compound SELECT limit). The secret hash is a
 -- placeholder that no real secret can match; rotate a client's secret in the UI to get a working one.

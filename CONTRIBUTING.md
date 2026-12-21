@@ -1,6 +1,6 @@
-# Contributing to AuthFlared
+# Contributing to Authflared
 
-Thanks for helping. AuthFlared is an identity provider, so changes are reviewed with extra care for security and for
+Thanks for helping. Authflared is an identity provider, so changes are reviewed with extra care for security and for
 keeping realms isolated from each other.
 
 ## Getting set up

@@ -1,10 +1,10 @@
 # Security Policy
 
-AuthFlared is an Identity Provider. A flaw in it can expose every application that trusts it, so we take reports seriously and ask that you disclose them privately.
+Authflared is an Identity Provider. A flaw in it can expose every application that trusts it, so we take reports seriously and ask that you disclose them privately.
 
 ## Project status
 
-AuthFlared is pre-release (`0.x`) and has **not had an independent security review**. Do not use it to protect production systems until a stable release says otherwise.
+Authflared is pre-release (`0.x`) and has **not had an independent security review**. Do not use it to protect production systems until a stable release says otherwise.
 
 ## Reporting a vulnerability
 
@@ -58,7 +58,7 @@ Out of scope:
 - Denial of service through volumetric traffic, which Cloudflare's platform controls handle.
 - Reports from automated scanners with no demonstrated impact.
 - Missing security headers on non-sensitive static assets.
-- Issues in third-party dependencies with no exploitable path in AuthFlared (please report those upstream).
+- Issues in third-party dependencies with no exploitable path in Authflared (please report those upstream).
 - The seeded development data and the dev password in `db/seed.dev.sql`. They exist only for local use and must never be run in production.
 
 ## Supported versions

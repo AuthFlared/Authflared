@@ -1,4 +1,4 @@
-// Signs the administrator in to the console with AuthFlared itself: the OAuth 2.0 authorization code flow with PKCE
+// Signs the administrator in to the console with Authflared itself: the OAuth 2.0 authorization code flow with PKCE
 // against the `master` realm, as the public `admin-console` client. The access token lives in memory only. The
 // refresh token is kept in sessionStorage, so a reload in the same tab stays signed in and closing the tab does not.
 

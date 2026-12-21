@@ -56,7 +56,7 @@ describe("layout", () => {
     expect(out).toContain('name="session" value="tok"');
     expect(out).toContain('autocomplete="current-password"');
     expect(out).toContain("continue to <strong>Acme web</strong>");
-    expect(out).toContain("Secured by AuthFlared");
+    expect(out).toContain("Secured by Authflared");
     expect(out).toContain('<style nonce="n0nce">');
     // One script only: the submit-once guard, allowed by hash and carrying no nonce.
     expect(out.match(/<script/gi)).toHaveLength(1);
@@ -66,7 +66,7 @@ describe("layout", () => {
   describe("logos", () => {
     const withLogo = (logoUrl: string | null) => layout({ title: "t", branding: { ...BRANDING, logoUrl }, nonce: "n", content: login.content });
 
-    it("shows the AuthFlared mark next to the realm's name when the realm has no logo of its own", () => {
+    it("shows the Authflared mark next to the realm's name when the realm has no logo of its own", () => {
       const out = page(login);
       expect(out).toContain('<img class="brand-mark" src="/assets/authflared-mark.png"');
       expect(out).toContain('<span class="brand-name">Acme</span>');
@@ -75,14 +75,14 @@ describe("layout", () => {
       expect(out).not.toContain('class="footer-mark"');
     });
 
-    it("shows the realm's own logo first, and moves the AuthFlared mark into the footer", () => {
+    it("shows the realm's own logo first, and moves the Authflared mark into the footer", () => {
       const out = withLogo("https://cdn.acme.co/l.png");
       expect(out).toContain('<img class="brand-logo" src="https://cdn.acme.co/l.png"');
       expect(out).not.toContain('class="brand-mark"');
-      expect(out).toMatch(/<p class="footer"><img class="footer-mark" src="\/assets\/authflared-mark.png"[^>]*><span>Secured by AuthFlared<\/span><\/p>/);
+      expect(out).toMatch(/<p class="footer"><img class="footer-mark" src="\/assets\/authflared-mark.png"[^>]*><span>Secured by Authflared<\/span><\/p>/);
     });
 
-    it("falls back to the AuthFlared mark when the stored logo is not safe to show", () => {
+    it("falls back to the Authflared mark when the stored logo is not safe to show", () => {
       for (const bad of ["javascript:alert(1)", "http://acme.co/l.png", "data:text/html;base64,PHNjcmlwdD4="]) {
         const out = withLogo(bad);
         expect(out).not.toContain(bad);
@@ -90,10 +90,10 @@ describe("layout", () => {
       }
     });
 
-    it("gives pages with no realm the AuthFlared mark and name", () => {
+    it("gives pages with no realm the Authflared mark and name", () => {
       const out = layout({ title: "t", branding: NO_BRANDING, nonce: "n", content: errorPage({ title: "Page not found", message: "x" }).content });
       expect(out).toContain('src="/assets/authflared-mark.png"');
-      expect(out).toContain('<span class="brand-name">AuthFlared</span>');
+      expect(out).toContain('<span class="brand-name">Authflared</span>');
     });
 
     it("keeps the images decorative, with empty alt text, because the name sits beside them", () => {

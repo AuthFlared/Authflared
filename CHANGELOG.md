@@ -5,7 +5,7 @@ project will follow [Semantic Versioning](https://semver.org/) from its first ta
 
 ## [Unreleased]
 
-First public preview. AuthFlared is pre-release and has not had an independent security review.
+First public preview. Authflared is pre-release and has not had an independent security review.
 
 ### Added
 

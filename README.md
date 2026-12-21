@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="https://github.com/user-attachments/assets/812b9441-cce9-4897-a89c-853600b57c2b" alt="AuthFlared" width="280" />
+  <img src="https://github.com/user-attachments/assets/812b9441-cce9-4897-a89c-853600b57c2b" alt="Authflared" width="280" />
 
   **A lightweight, serverless Identity Provider built on Cloudflare Workers.**
 
@@ -10,13 +10,13 @@
 
 ## Overview
 
-AuthFlared is an Identity Provider (IdP) that runs on Cloudflare Workers. It provides centralized authentication, Single Sign-On (SSO), and identity management through OAuth 2.0 and OpenID Connect (OIDC).
+Authflared is an Identity Provider (IdP) that runs on Cloudflare Workers. It provides centralized authentication, Single Sign-On (SSO), and identity management through OAuth 2.0 and OpenID Connect (OIDC).
 
-Because it runs on serverless edge infrastructure, AuthFlared delivers scalable, secure, globally distributed authentication with minimal operational overhead.
+Because it runs on serverless edge infrastructure, Authflared delivers scalable, secure, globally distributed authentication with minimal operational overhead.
 
 ## Deploy your own
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/AuthFlared/AuthFlared)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/AuthFlared/Authflared)
 
 The button copies this repository into your GitHub account and deploys it to your Cloudflare account: it creates the D1 database declared in `wrangler.jsonc`, builds the admin console, and deploys the Worker. Cloudflare will ask for the one secret in `.dev.vars.example`, `SIGNING_KEY_SECRET` (at least 32 characters of randomness; it encrypts every realm's private signing key, so keep it and do not change it later).
 
@@ -30,7 +30,7 @@ Put the Worker on the custom domain you will use **before** you register any cli
 
 Deploying by hand instead: run `npx wrangler d1 create authflared`, paste the id it prints into the `d1_databases` entry of `wrangler.jsonc`, set the secret with `npx wrangler secret put SIGNING_KEY_SECRET`, then `npm run deploy` and the two steps above.
 
-AuthFlared is pre-release and has not had an independent security review. Read [SECURITY.md](SECURITY.md) before protecting anything important with it.
+Authflared is pre-release and has not had an independent security review. Read [SECURITY.md](SECURITY.md) before protecting anything important with it.
 
 ## Develop
 
@@ -220,7 +220,7 @@ accepted.
   proof of who is asking it shows a confirmation page that `POST`s, so a link on another site cannot sign people out. A `POST`
   must come from the same origin.
 - `post_logout_redirect_uri` (plus `state`) is honoured only with a valid hint, and only if it exactly matches one of that
-  client's registered **redirect URIs**. AuthFlared has no separate post-logout list. Otherwise the person sees a "Signed out" page.
+  client's registered **redirect URIs**. Authflared has no separate post-logout list. Otherwise the person sees a "Signed out" page.
 
 ### Reading the signed-in person
 
@@ -271,10 +271,10 @@ Entering the code continues exactly as after a correct password: a person with a
 
 ## Password reset
 
-People who forget their password use **Forgot your password?** on the sign-in page. They enter their email address, AuthFlared
+People who forget their password use **Forgot your password?** on the sign-in page. They enter their email address, Authflared
 emails a link, and the link opens a hosted page where they choose a new one.
 
-**Set up email.** AuthFlared sends mail through [Cloudflare Email Service](https://developers.cloudflare.com/email-service/) using the
+**Set up email.** Authflared sends mail through [Cloudflare Email Service](https://developers.cloudflare.com/email-service/) using the
 `EMAIL` `send_email` binding in `wrangler.jsonc`. Onboard a sending domain to Email Service in the Cloudflare dashboard, then set the sender
 address in `wrangler.jsonc` (`vars.MAIL_FROM`, for example `noreply@mail.example.com`), which must be on that domain. While it is empty, email features are off. For local development add
 `MAIL_FROM=...` to `.dev.vars`.
@@ -345,7 +345,7 @@ Deleting a role removes it from every service client that held it, which only ev
 
 A role can grant permissions: plain strings a service defines and checks, such as
 `com.example.inspections.read-inspections:all` (lowercase letters, numbers and `. _ : * / -`, up to 128
-characters, at most 200 per role). AuthFlared stores them and never interprets them. A trailing `.*` or `:*` is a prefix
+characters, at most 200 per role). Authflared stores them and never interprets them. A trailing `.*` or `:*` is a prefix
 wildcard (`com.example.inspections.*`), and `*` alone grants everything; the platform libs apply these rules.
 
 ```sh
@@ -361,7 +361,7 @@ curl -X POST $BASE/realms/acme/permissions/resolve -H "Authorization: Bearer $SE
 # {"roles":["hr","ops"],"permissions":["..."]}   the union; a name that is not a role of this realm adds nothing
 ```
 
-Or ask about one person: AuthFlared reads their roles now, so a role taken away applies at once, not at their next sign-in.
+Or ask about one person: Authflared reads their roles now, so a role taken away applies at once, not at their next sign-in.
 
 ```sh
 curl -X POST $BASE/realms/acme/permissions/resolve -H "Authorization: Bearer $SERVICE_TOKEN" -d '{"user":"<sub>"}'
@@ -446,7 +446,7 @@ state/audit/{realmId}.json                       the last archived day (the only
 
 ## Admin access
 
-AuthFlared protects its own admin API and console with itself. The reserved `master` realm holds the administrators: every **active user in `master` is a full administrator** (there are no roles yet). The realm cannot be deleted, disabled, or set to require MFA, and its last active administrator cannot be deleted or disabled, so you cannot lock yourself out from the API.
+Authflared protects its own admin API and console with itself. The reserved `master` realm holds the administrators: every **active user in `master` is a full administrator** (there are no roles yet). The realm cannot be deleted, disabled, or set to require MFA, and its last active administrator cannot be deleted or disabled, so you cannot lock yourself out from the API.
 
 - **The console** signs in through the normal hosted sign-in (authorization code with PKCE, public client `admin-console` in `master`). The access token stays in memory; the refresh token is kept in `sessionStorage`, so a reload keeps you signed in and closing the tab does not. "Sign out" revokes the sign-in on the server (see [Logging out](#logging-out)) and forgets the tokens on that device, and the API refuses that session's access token from then on.
 - **The API**: every `/api/*` route needs `Authorization: Bearer <access token>`, except `GET /api/health`, `/api/openapi.json` and `/api/docs`. The token must be signed by a `master` key (RS256 only), be an `at+jwt` for the `admin-console` client, come from this server's `master` issuer, be unexpired, carry the `sid` of a sign-in that has not been logged out, and name a user who is still `active` in `master`, so disabling an administrator or signing out locks them out on the next request. Every failure is the same `401`. `GET /api/me` returns the signed-in administrator.

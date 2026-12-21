@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest something AuthFlared should do
+about: Suggest something Authflared should do
 labels: enhancement
 ---
 

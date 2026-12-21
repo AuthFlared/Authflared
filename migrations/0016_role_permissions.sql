@@ -1,5 +1,5 @@
 -- What a role may do. A permission is a plain string a service defines and checks, for example
--- "com.example.inspections.read-inspections:all"; AuthFlared never interprets it. A person's or service client's
+-- "com.example.inspections.read-inspections:all"; Authflared never interprets it. A person's or service client's
 -- access token carries the union of the permissions of the roles they hold, in its "permissions" claim.
 -- Deleting a role removes its permissions: that only ever reduces what someone may do.
 CREATE TABLE role_permissions (

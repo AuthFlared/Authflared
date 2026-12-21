@@ -310,8 +310,8 @@ export function errorPage({ title, message, icon = "warning" }: { title: string;
   };
 }
 
-/** For pages with no realm (an unknown realm in the URL). With no logo set, the layout shows the AuthFlared mark. */
-export const NO_BRANDING: Branding = { displayName: "AuthFlared", logoUrl: null, accentColor: null };
+/** For pages with no realm (an unknown realm in the URL). With no logo set, the layout shows the Authflared mark. */
+export const NO_BRANDING: Branding = { displayName: "Authflared", logoUrl: null, accentColor: null };
 
 export type EmailCodePage = {
   action: string;       // where the code is checked
