@@ -63,12 +63,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/AuthFlared/Authflared.git"
+    "url": "git+https://github.com/Authflared/Authflared.git"
   },
   "bugs": {
-    "url": "https://github.com/AuthFlared/Authflared/issues"
+    "url": "https://github.com/Authflared/Authflared/issues"
   },
-  "homepage": "https://github.com/AuthFlared/Authflared#readme",
+  "homepage": "https://github.com/Authflared/Authflared#readme",
   "engines": {
     "node": ">=24"
   },

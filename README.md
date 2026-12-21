@@ -16,7 +16,7 @@ Because it runs on serverless edge infrastructure, Authflared delivers scalable,
 
 ## Deploy your own
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/AuthFlared/Authflared)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Authflared/Authflared)
 
 The button copies this repository into your GitHub account and deploys it to your Cloudflare account: it creates the D1 database declared in `wrangler.jsonc`, builds the admin console, and deploys the Worker. Cloudflare will ask for the one secret in `.dev.vars.example`, `SIGNING_KEY_SECRET` (at least 32 characters of randomness; it encrypts every realm's private signing key, so keep it and do not change it later).
 
