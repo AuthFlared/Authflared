@@ -5,6 +5,8 @@ project will follow [Semantic Versioning](https://semver.org/) from its first ta
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-22
+
 Fixes from running the OpenID Foundation's conformance suite and from reviewing the audit log.
 
 ### Fixed
@@ -20,6 +22,10 @@ Fixes from running the OpenID Foundation's conformance suite and from reviewing 
 - A change to a realm's settings appears in that realm's own audit log, not only in the master realm's.
 - Audit events name the user, client or role they are about in every case, and call service accounts service accounts.
 - **Save changes** in realm settings sits directly under the settings it saves.
+
+### Added
+
+- A [threat model](docs/threat-model.md): what Authflared defends against, how, and where it does not.
 
 ### Changed
 
