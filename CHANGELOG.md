@@ -33,6 +33,8 @@ First public preview. Authflared is pre-release and has not had an independent s
 
 ### Added
 
+- `npm run deploy`, and so the Deploy to Cloudflare button, applies database migrations before deploying. Scripts and docs name
+  the database by its binding (`DB`), so they work whatever the database is called.
 - Signing key rotation: rotate without downtime, replace a leaked key at once, or rotate automatically every
   `signingKeyRotationDays`. In the console under Settings, and at `/api/realms/{realm}/signing-keys`. Migration
   `0021_signing_key_rotation.sql`: apply it before deploying this version.
