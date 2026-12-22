@@ -83,6 +83,15 @@ export async function verifyJwt(token: string, jwk: PublicJwk): Promise<Verified
   }
 }
 
+/** The contents of a token signed by any of these keys (a realm's own), or null. */
+export async function verifyJwtWithKeys(token: string, keys: PublicJwk[]): Promise<VerifiedJwt | null> {
+  for (const key of keys) {
+    const verified = await verifyJwt(token, key);
+    if (verified) return verified;
+  }
+  return null;
+}
+
 // --- Encrypting a private key at rest: AES-256-GCM under a key derived from a Worker secret. -----------------------------
 
 const MIN_SECRET_LENGTH = 32;

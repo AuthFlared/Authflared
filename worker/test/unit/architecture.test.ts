@@ -32,7 +32,12 @@ describe("data access boundaries", () => {
     }
   });
 
-  // Add each new realm-owned table here, with the one repository that may query it.
+  it("no way of signing in can finish without the second-factor decision", () => {
+    const callers = files.filter(({ source }) => /\bfinishSignIn\(c\b/.test(source)).map(({ path }) => path);
+    // continueSignIn decides whether a second factor applies; oauth-mfa has just checked one. Everything else calls continueSignIn.
+    expect(callers.sort()).toEqual(["routes/oauth-mfa.ts", "sign-in/second-step.ts"]);
+  });
+
   // Add each new realm-owned table here: its Drizzle table object (from repositories/schema.ts) and the one repository file
   // that may use it.
   const realmTables = {

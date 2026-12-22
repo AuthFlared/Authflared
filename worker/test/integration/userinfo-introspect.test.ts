@@ -195,7 +195,7 @@ describe("GET|POST /oauth/userinfo", () => {
   });
 
   it("is forbidden for a token that was not issued with the openid scope", async () => {
-    const { env, secret } = await setup();
+    const { env } = await setup();
     const plain = await json<{ secret: string }>(
       await api(env, "/api/realms/acme/clients", {
         method: "POST",

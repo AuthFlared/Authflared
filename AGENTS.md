@@ -63,6 +63,8 @@ The suffix says what a thing is. `worker/test/unit/architecture.test.ts` enforce
 
 - Zod schemas end in `Schema` (`UserSchema`, `UserListQuerySchema`); shared response helpers end in `Response`.
 - Repository classes end in `Repository` (`RealmRepository`). Errors a repository throws end in `Error`.
+- What every way of signing in shares lives in `worker/src/sign-in/`. After accepting a first factor, a route calls
+  `continueSignIn`, never `finishSignIn`, so the second-factor rule cannot be skipped.
 - Routers exported from `routes/` end in `Routes` (`userRoutes`).
 - Middleware is named for what it does: `with…` adds something to the context, `require…` guards a route.
 - Types inferred from a schema drop the suffix (`User` from `UserSchema`).

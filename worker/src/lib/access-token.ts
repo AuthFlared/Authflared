@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import type { AppEnv } from "../app";
 import { issuerOf } from "./issuer";
-import { verifyJwt } from "./jwt";
+import { verifyJwtWithKeys } from "./jwt";
 
 export type AccessTokenClaims = {
   iss: string;
@@ -28,11 +28,7 @@ export async function readAccessToken(c: Context<AppEnv>, token: string): Promis
   const realm = c.var.realm;
   if (!secret || realm.status !== "active") return null;
 
-  let verified = null;
-  for (const key of await c.var.repositories.keys.publicKeys(secret)) {
-    verified = await verifyJwt(token, key);
-    if (verified) break;
-  }
+  const verified = await verifyJwtWithKeys(token, await c.var.repositories.keys.publicKeys(secret));
   if (!verified || verified.header.typ !== "at+jwt") return null;
 
   const { iss, sub, aud, client_id: clientId, scope, exp, nbf, iat, jti, sid } = verified.payload;

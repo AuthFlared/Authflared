@@ -3,7 +3,9 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import type { AppEnv } from "../app";
 import { hashPassword } from "../lib/password";
+import { isCrossOrigin } from "../lib/same-origin";
 import { mailerConfigured, sendMail } from "../lib/mailer";
+import { afterResponse } from "../lib/after-response";
 import { clientIp, withinLimit } from "../lib/rate-limit";
 import { PASSWORD_RESET_COOLDOWN_SECONDS, PASSWORD_RESET_TTL_SECONDS } from "../lib/service";
 import { requireService } from "../middleware/require-service";
@@ -144,9 +146,7 @@ passwordResetRoutes.post("/realms/:realm/password-reset/:token", async (c) => {
   const token = c.req.param("token");
   if (realm.status !== "active") return stop(c, realm, "Unavailable", "This realm is currently disabled.", 403);
 
-  // A form post from another origin is a forgery attempt, whatever it carries.
-  const origin = c.req.header("origin");
-  if (origin && origin !== new URL(c.req.url).origin) return stop(c, realm, ...GONE);
+  if (isCrossOrigin(c)) return stop(c, realm, ...GONE);
 
   const found = await usable(c, token);
   if (!found) return stop(c, realm, ...GONE);
@@ -195,16 +195,6 @@ passwordResetRoutes.post("/realms/:realm/password-reset/:token", async (c) => {
 
 // ---- Self-service: "Forgot your password?" on the sign-in page.
 
-/** Runs `work` after the response when the runtime allows it, so a known address cannot be told apart by how long the answer took. */
-function afterResponse(c: Context<AppEnv>, work: () => Promise<void>): Promise<void> | void {
-  const guarded = work().catch(() => undefined);
-  try {
-    c.executionCtx.waitUntil(guarded);
-  } catch {
-    return guarded; // no execution context (tests): finish before answering
-  }
-}
-
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 passwordResetRoutes.get("/realms/:realm/forgot-password", (c) => {
@@ -221,9 +211,7 @@ passwordResetRoutes.post("/realms/:realm/forgot-password", async (c) => {
   if (!mailerConfigured(c.env))
     return stop(c, realm, "Not available", "Password reset by email is not set up here. Contact an administrator.");
 
-  // A form post from another origin is a forgery attempt, whatever it carries.
-  const origin = c.req.header("origin");
-  if (origin && origin !== new URL(c.req.url).origin)
+  if (isCrossOrigin(c))
     return stop(c, realm, "Request refused", "This request did not come from this page. Go back and try again.");
 
   // Per client IP, before anything is looked up, so the answer says nothing about any account. (The per-person cooldown

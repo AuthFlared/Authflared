@@ -1,4 +1,4 @@
-import { createRoute, z } from "@hono/zod-openapi";
+import { createRoute } from "@hono/zod-openapi";
 import { conflictResponse, notFoundResponse, validationResponse } from "../schemas/error";
 import {
   CreateUserSchema,

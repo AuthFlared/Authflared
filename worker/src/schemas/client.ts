@@ -2,7 +2,6 @@ import { z } from "@hono/zod-openapi";
 import {
   isHeroImage,
   HEX_COLOR,
-  isHttpsUrl,
   isLogoValue,
   isPlainText,
   LAYOUTS,

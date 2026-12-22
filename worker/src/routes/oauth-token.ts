@@ -1,6 +1,4 @@
 import { Hono } from "hono";
-import type { Context } from "hono";
-import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { AppEnv } from "../app";
 import { issuerOf } from "../lib/issuer";
 import { signJwt } from "../lib/jwt";

@@ -1,6 +1,5 @@
 import { z } from "@hono/zod-openapi";
 import { Hono } from "hono";
-import { getCookie } from "hono/cookie";
 import type { Context } from "hono";
 import type { AppEnv } from "../app";
 import { ACCOUNT_LOCKOUT } from "../domain/lockout";
@@ -14,26 +13,17 @@ import {
   normalizeEmailCode,
 } from "../lib/email-code";
 import { mailerConfigured, sendMail } from "../lib/mailer";
+import { afterResponse } from "../lib/after-response";
 import { clientIp, withinLimit } from "../lib/rate-limit";
 import { timingSafeEqual } from "../lib/secret";
-import type { Client } from "../schemas/client";
-import type { LoginSession } from "../repositories/login-sessions";
 import type { Realm } from "../schemas/realm";
-import { emailCodePage, errorPage, loginPage } from "../views/pages";
+import { emailCodePage, errorPage } from "../views/pages";
 import { brandingOf } from "../views/realm-branding";
 import { renderPage, renderTooManyRequests } from "../views/respond";
-import {
-  COOKIE,
-  beginSecondStep,
-  cookiePath,
-  emailCodeUrl,
-  finishSignIn,
-  forgotPasswordUrl,
-  originOf,
-  providerLinks,
-  stop,
-  type Recorder,
-} from "./oauth";
+import { cookiePath, readAttempt, type Attempt } from "../sign-in/attempt";
+import type { Recorder } from "../sign-in/finish";
+import { expiredPage, originOf, realmDisabledPage, showLoginPage, stop } from "../sign-in/pages";
+import { continueSignIn } from "../sign-in/second-step";
 
 // Sign in with an emailed one-time code. It is a first factor like the password: a person with an authenticator (or in a realm
 // that requires one) still goes through the second step afterwards.
@@ -46,24 +36,7 @@ export const emailCodeRoutes = new Hono<AppEnv>();
 const Email = z.string().trim().toLowerCase().pipe(z.email().max(254));
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
-/** Runs `work` after the response when the runtime allows it, so a known address cannot be told apart by how long the answer took. */
-function afterResponse(c: Context<AppEnv>, work: () => Promise<void>): Promise<void> | void {
-  const guarded = work().catch(() => undefined);
-  try {
-    c.executionCtx.waitUntil(guarded);
-  } catch {
-    return guarded; // no execution context (tests): finish before answering
-  }
-}
-
-type Gate = {
-  realm: Realm;
-  client: Client;
-  session: LoginSession;
-  token: string;
-  secret: string;
-  form: Record<string, unknown>;
-};
+type Gate = Attempt & { realm: Realm; secret: string };
 
 /** Everything both endpoints check first. A Response means "stop here". */
 async function gate(c: Context<AppEnv>, type: string): Promise<Gate | Response> {
@@ -72,53 +45,23 @@ async function gate(c: Context<AppEnv>, type: string): Promise<Gate | Response> 
     await c.var.record({ category: "authentication", type, outcome: "failure", reason });
     return response;
   };
-  if (realm.status !== "active")
-    return fail("realm_disabled", stop(c, 403, "Sign-in unavailable", "This realm is currently disabled.", realm));
+  if (realm.status !== "active") return fail("realm_disabled", realmDisabledPage(c));
   const secret = c.var.signingSecret;
   if (!realm.loginMethods.includes("email_otp") || !mailerConfigured(c.env) || !secret)
     return fail(
       "not_available",
       stop(c, 404, "Not available", "Signing in with an email code isn't set up here.", realm),
     );
-  const expired = () =>
-    fail(
-      "session_expired",
-      stop(
-        c,
-        400,
-        "Sign-in expired",
-        "This sign-in link is no longer valid. Go back to the application and start again.",
-        realm,
-      ),
-    );
-  // A form post from another origin is a forgery attempt, whatever it carries.
-  const origin = c.req.header("origin");
-  if (origin && origin !== new URL(c.req.url).origin) return expired();
-  const form = await c.req.parseBody();
-  const token = typeof form.session === "string" ? form.session : "";
-  if (!token || token !== getCookie(c, COOKIE)) return expired();
-  const session = await c.var.repositories.sessions.find(token);
-  if (!session) return expired();
-  const client = await c.var.repositories.clients.get(session.clientRef);
-  if (!client || client.status !== "enabled") return expired();
-  return { realm, client, session, token, secret, form };
+  const attempt = await readAttempt(c);
+  if ("refused" in attempt) return fail("session_expired", expiredPage(c));
+  return { ...attempt, realm, secret };
 }
 
-const loginAgain = async (c: Context<AppEnv>, g: Gate, email: string, error: string, status: 400 | 429) =>
-  renderPage(
+const loginAgain = (c: Context<AppEnv>, g: Gate, email: string, error: string) =>
+  showLoginPage(
     c,
-    loginPage({
-      action: `${cookiePath(g.realm)}/login`,
-      session: g.token,
-      clientName: g.client.name,
-      email,
-      error,
-      forgotPasswordUrl: forgotPasswordUrl(c, g.realm),
-      emailCodeAction: emailCodeUrl(c, g.realm),
-      providers: await providerLinks(c, g.realm),
-    }),
-    brandingOf(g.realm, g.client),
-    { status, formTargets: [originOf(g.session.redirectUri)] },
+    { client: g.client, token: g.token, redirectUri: g.session.redirectUri },
+    { email, error, status: 400 },
   );
 
 const codePage = (
@@ -148,7 +91,7 @@ emailCodeRoutes.post("/realms/:realm/oauth/email-code", async (c) => {
 
   const typed = typeof g.form.email === "string" ? g.form.email : "";
   const parsed = Email.safeParse(typed);
-  if (!parsed.success) return loginAgain(c, g, typed.slice(0, 254), "Enter a valid email address.", 400);
+  if (!parsed.success) return loginAgain(c, g, typed.slice(0, 254), "Enter a valid email address.");
   const email = parsed.data;
 
   const record = (outcome: "success" | "failure", reason: string | null, who: { id?: string } = {}) =>
@@ -291,9 +234,5 @@ emailCodeRoutes.post("/realms/:realm/oauth/email-code/verify", async (c) => {
     return codePage(c, g, email, { error: wrong }, 400);
   }
 
-  const factor = await c.var.repositories.mfa.get(found.user.id);
-  const enrolled = factor?.confirmedAt != null;
-  const state = { realm, client, session, token, user: found.user, record };
-  if (enrolled || realm.requireMfa) return beginSecondStep(c, { ...state, enrolled });
-  return finishSignIn(c, state, false);
+  return continueSignIn(c, { client, session, token, user: found.user, record });
 });

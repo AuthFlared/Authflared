@@ -1,4 +1,4 @@
-import { and, count, desc, eq, getTableColumns, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { count, desc, eq, getTableColumns, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { CreateUser, UpdateUser, User, UserListFilter, UserSummary } from "../schemas/user";
 import { users } from "./schema";
 import { ScopedRepository } from "./scoped";

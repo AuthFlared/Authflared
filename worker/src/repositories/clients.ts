@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, sql } from "drizzle-orm";
+import { count, desc, eq, sql } from "drizzle-orm";
 import { generateSecret, sha256Hex, timingSafeEqual } from "../lib/secret";
 import { ClientBrandingSchema } from "../schemas/client";
 import type { Client, ClientListFilter, ClientSummary, CreateClient, UpdateClient } from "../schemas/client";

@@ -1,4 +1,4 @@
-import { createRoute, z } from "@hono/zod-openapi";
+import { createRoute } from "@hono/zod-openapi";
 import { AuditEventListQuerySchema, AuditEventListSchema, AuditSummarySchema } from "../schemas/audit";
 import { notFoundResponse } from "../schemas/error";
 import { adminResponses, json, realmParams } from "./common";

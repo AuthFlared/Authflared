@@ -2,16 +2,13 @@ import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import type { AppEnv } from "../app";
 import { audit } from "../lib/audit";
-import { verifyJwt } from "../lib/jwt";
+import { verifyJwtWithKeys } from "../lib/jwt";
 import { issuerOf } from "../lib/issuer";
 import { ADMIN_CLIENT_ID, MACHINE_ADMIN_SCOPE, MASTER_REALM } from "../domain/admin";
 import { ClientRepository } from "../repositories/clients";
 import { DOCS_PATH } from "../docs";
 import { OPENAPI_PATH } from "../openapi";
 import { HEALTH_PATH } from "../routes/health";
-
-// The only /api paths that answer without an admin token.
-const PUBLIC_API_PATHS: readonly string[] = [HEALTH_PATH, OPENAPI_PATH, DOCS_PATH];
 import { AuditEventRepository } from "../repositories/audit-events";
 import { RefreshTokenRepository } from "../repositories/refresh-tokens";
 import { SigningKeyRepository } from "../repositories/signing-keys";
@@ -21,6 +18,9 @@ const unauthorized = (c: Context<AppEnv>) =>
   c.json({ error: { code: "unauthorized", message: "A valid admin access token is required." } }, 401, {
     "WWW-Authenticate": 'Bearer realm="authflared-admin"',
   });
+
+// The only /api paths that answer without an admin token.
+const PUBLIC_API_PATHS: readonly string[] = [HEALTH_PATH, OPENAPI_PATH, DOCS_PATH];
 
 const BEARER = /^Bearer ([A-Za-z0-9._~+/-]+=*)$/;
 
@@ -79,11 +79,10 @@ export const requireAdmin = createMiddleware<AppEnv>(async (c, next) => {
   if (!master || master.status !== "active") return refuse("realm_unavailable");
 
   // verifyJwt pins RS256 and matches the header's kid to the key, so only the master realm's own keys can pass.
-  let verified = null;
-  for (const key of await new SigningKeyRepository(c.env.DB, master.id).publicKeys(secret)) {
-    verified = await verifyJwt(token, key);
-    if (verified) break;
-  }
+  const verified = await verifyJwtWithKeys(
+    token,
+    await new SigningKeyRepository(c.env.DB, master.id).publicKeys(secret),
+  );
   if (!verified) return refuse("bad_signature");
   if (verified.header.typ !== "at+jwt") return refuse("wrong_token_type");
 

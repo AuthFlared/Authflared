@@ -2,7 +2,7 @@ import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import type { AppEnv } from "../app";
 import { issuerOf } from "../lib/issuer";
-import { verifyJwt } from "../lib/jwt";
+import { verifyJwtWithKeys } from "../lib/jwt";
 import { isServiceScope, type ServiceScope } from "../lib/service";
 import { MASTER_REALM } from "../domain/admin";
 
@@ -29,11 +29,7 @@ export const requireService = (scope: ServiceScope) =>
       return unauthorized(c);
 
     // Only this realm's own keys can verify, and verifyJwt pins RS256 and matches the key id.
-    let verified = null;
-    for (const key of await c.var.repositories.keys.publicKeys(secret)) {
-      verified = await verifyJwt(token, key);
-      if (verified) break;
-    }
+    const verified = await verifyJwtWithKeys(token, await c.var.repositories.keys.publicKeys(secret));
     if (!verified || verified.header.typ !== "at+jwt") return unauthorized(c);
 
     const { iss, sub, aud, client_id: clientId, scope: granted, exp, nbf } = verified.payload;

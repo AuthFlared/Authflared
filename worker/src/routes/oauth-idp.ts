@@ -1,5 +1,4 @@
 import { Hono } from "hono";
-import { deleteCookie, getCookie } from "hono/cookie";
 import type { Context } from "hono";
 import type { AppEnv } from "../app";
 import { callbackPath } from "../domain/identity-provider-rules";
@@ -21,7 +20,10 @@ import { FederatedIdentityTakenError, type ProviderForSignIn } from "../reposito
 import { UserExistsError } from "../repositories/users";
 import type { Realm } from "../schemas/realm";
 import type { User } from "../schemas/user";
-import { COOKIE, beginSecondStep, cookiePath, finishSignIn, stop, type Recorder } from "./oauth";
+import { attemptCookie, endAttempt } from "../sign-in/attempt";
+import type { Recorder } from "../sign-in/finish";
+import { expiredPage, stop } from "../sign-in/pages";
+import { continueSignIn } from "../sign-in/second-step";
 
 // Signing in through an external OpenID Connect provider (an "identity provider" in the admin console).
 //   GET /realms/{realm}/oauth/idp/login/{alias}  sends the browser to the provider (a link on the sign-in page)
@@ -33,14 +35,6 @@ import { COOKIE, beginSecondStep, cookiePath, finishSignIn, stop, type Recorder 
 export const oauthIdpRoutes = new Hono<AppEnv>();
 
 const MAX_PARAM = 2048;
-const expiredPage = (c: Context<AppEnv>, realm: Realm) =>
-  stop(
-    c,
-    400,
-    "Sign-in expired",
-    "This sign-in link is no longer valid. Go back to the application and start again.",
-    realm,
-  );
 const failedPage = (c: Context<AppEnv>, realm: Realm) =>
   stop(
     c,
@@ -81,11 +75,11 @@ oauthIdpRoutes.get("/realms/:realm/oauth/idp/login/:alias", async (c) => {
   const realm = c.var.realm;
   const alias = c.req.param("alias");
   const record = recorderFor(c, alias);
-  const token = getCookie(c, COOKIE);
+  const token = attemptCookie(c);
   const session = token ? await c.var.repositories.sessions.find(token) : null;
   if (!token || !session) {
     await record("failure", "idp_session_expired");
-    return expiredPage(c, realm);
+    return expiredPage(c);
   }
   const client = await c.var.repositories.clients.get(session.clientRef);
   const provider = await c.var.repositories.identityProviders.forSignIn(alias);
@@ -119,7 +113,7 @@ oauthIdpRoutes.get("/realms/:realm/oauth/idp/login/:alias", async (c) => {
         verifier,
       }))
     )
-      return expiredPage(c, realm);
+      return expiredPage(c);
     location = authorizationUrl(meta, {
       clientId: provider.clientId,
       redirectUri: redirectUriOf(c, realm),
@@ -189,7 +183,7 @@ async function resolveUser(
 
 oauthIdpRoutes.get("/realms/:realm/oauth/idp/callback", async (c) => {
   const realm = c.var.realm;
-  const token = getCookie(c, COOKIE);
+  const token = attemptCookie(c);
   const state = c.req.query("state");
   const code = c.req.query("code");
   // The trip is taken back first and exactly once, whatever the provider said: a replayed or forged callback finds nothing.
@@ -199,7 +193,7 @@ oauthIdpRoutes.get("/realms/:realm/oauth/idp/callback", async (c) => {
       : null;
   if (!token || !trip) {
     await recorderFor(c, null)("failure", "idp_state_mismatch");
-    return expiredPage(c, realm);
+    return expiredPage(c);
   }
   const session = await c.var.repositories.sessions.find(token);
   const provider = await c.var.repositories.identityProviders.forSignInById(trip.idpId);
@@ -208,12 +202,11 @@ oauthIdpRoutes.get("/realms/:realm/oauth/idp/callback", async (c) => {
   const key = c.var.signingSecret;
   if (!session || !provider || !client) {
     await record("failure", "idp_session_expired");
-    return expiredPage(c, realm);
+    return expiredPage(c);
   }
   const fail = async (reason: string, extra: { actorId?: string; actorEmail?: string } = {}) => {
     // A failed provider sign-in ends the attempt: nothing is left in the session for a second try with the same state.
-    await c.var.repositories.sessions.delete(token);
-    deleteCookie(c, COOKIE, { path: cookiePath(realm) });
+    await endAttempt(c, token);
     await record("failure", reason, { clientId: client.clientId, ...extra });
     return failedPage(c, realm);
   };
@@ -257,12 +250,6 @@ oauthIdpRoutes.get("/realms/:realm/oauth/idp/callback", async (c) => {
   }
   if ("refused" in resolved) return fail(resolved.refused, { actorId: resolved.user?.id, actorEmail: profile.email });
 
-  const { user } = resolved;
-  const state2 = { realm, client, session, token, user, record };
-  // The same second-step rule as a password sign-in: a confirmed factor, or a realm that requires one. A federated sign-in
-  // does not get to skip it.
-  const factor = await c.var.repositories.mfa.get(user.id);
-  const enrolled = factor?.confirmedAt != null;
-  if (enrolled || realm.requireMfa) return beginSecondStep(c, { ...state2, enrolled });
-  return finishSignIn(c, state2, false);
+  // The same second-step rule as a password sign-in: a federated sign-in does not get to skip it.
+  return continueSignIn(c, { client, session, token, user: resolved.user, record });
 });

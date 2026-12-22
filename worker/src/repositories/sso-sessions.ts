@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gt, lte } from "drizzle-orm";
+import { count, desc, eq, gt, lte } from "drizzle-orm";
 import { randomToken, sha256Hex } from "../lib/secret";
 import { ssoSessions } from "./schema";
 import { isoFromSeconds } from "./sql";

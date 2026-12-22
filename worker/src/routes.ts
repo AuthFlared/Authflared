@@ -14,9 +14,11 @@ import { meRoutes } from "./routes/me";
 import { permissionRoutes } from "./routes/permissions";
 import { passwordResetRoutes } from "./routes/password-resets";
 import { oauthLogoutRoutes } from "./routes/oauth-logout";
-import { oauthRoutes } from "./routes/oauth";
+import { oauthAuthorizeRoutes } from "./routes/oauth-authorize";
 import { oauthIdpRoutes } from "./routes/oauth-idp";
 import { oauthIntrospectRoutes } from "./routes/oauth-introspect";
+import { oauthLoginRoutes } from "./routes/oauth-login";
+import { oauthMfaRoutes } from "./routes/oauth-mfa";
 import { oauthTokenRoutes } from "./routes/oauth-token";
 import { oauthUserinfoRoutes } from "./routes/oauth-userinfo";
 import { discoveryRoutes, realmDomainRoutes } from "./routes/realm-domains";
@@ -57,6 +59,10 @@ export function registerRoutes(app: OpenAPIHono<AppEnv>) {
   app.use("/api/realms/:realm/branding/*", withRealmScope);
   app.use("/realms/:realm/branding/*", withRealmScope);
   app.use("/realms/:realm/.well-known/*", withRealmScope);
+  // Pages a person sees answer an unknown realm in HTML; machine endpoints answer in JSON.
+  app.use("/realms/:realm/oauth/authorize", withHtmlRealmScope);
+  app.use("/realms/:realm/oauth/login", withHtmlRealmScope);
+  app.use("/realms/:realm/oauth/mfa", withHtmlRealmScope);
   app.use("/realms/:realm/oauth/idp/*", withHtmlRealmScope);
   app.use("/realms/:realm/oauth/token", withRealmScope);
   app.use("/realms/:realm/oauth/revoke", withRealmScope);
@@ -92,7 +98,9 @@ export function registerRoutes(app: OpenAPIHono<AppEnv>) {
   app.route("/", sessionRoutes);
 
   // Browser flows (sign-in). Plain Hono routes rather than OpenAPI ones: they answer with pages and redirects, not JSON.
-  app.route("/", oauthRoutes);
+  app.route("/", oauthAuthorizeRoutes);
+  app.route("/", oauthLoginRoutes);
+  app.route("/", oauthMfaRoutes);
   app.route("/", emailCodeRoutes);
   app.route("/", oauthIdpRoutes);
   app.route("/", oauthLogoutRoutes);

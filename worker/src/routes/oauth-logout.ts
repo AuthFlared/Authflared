@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
 import type { AppEnv } from "../app";
-import { verifyJwt } from "../lib/jwt";
+import { verifyJwtWithKeys } from "../lib/jwt";
 import { issuerOf } from "../lib/issuer";
 import { clearSsoCookie, getSsoToken } from "../lib/sso-cookie";
 import { withHtmlRealmScope } from "../middleware/repositories";
@@ -31,16 +31,12 @@ async function hintedClient(c: Context<AppEnv>, hint: string | undefined): Promi
   const secret = c.var.signingSecret;
   if (!hint || !secret) return null;
   const realm = c.var.realm;
-  for (const key of await c.var.repositories.keys.publicKeys(secret)) {
-    const verified = await verifyJwt(hint, key);
-    if (!verified) continue;
-    const { iss, aud } = verified.payload;
-    if (verified.header.typ === "at+jwt" || iss !== issuerOf(c.req.url, realm.name) || typeof aud !== "string")
-      return null;
-    const client = await c.var.repositories.clients.findByClientId(aud);
-    return client && client.status === "enabled" ? client : null;
-  }
-  return null;
+  const verified = await verifyJwtWithKeys(hint, await c.var.repositories.keys.publicKeys(secret));
+  if (!verified || verified.header.typ === "at+jwt") return null;
+  const { iss, aud } = verified.payload;
+  if (iss !== issuerOf(c.req.url, realm.name) || typeof aud !== "string") return null;
+  const client = await c.var.repositories.clients.findByClientId(aud);
+  return client && client.status === "enabled" ? client : null;
 }
 
 /** Ends this browser's session and the person's refresh tokens, and answers with where to go next. */

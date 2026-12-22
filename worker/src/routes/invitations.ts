@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import type { AppEnv } from "../app";
 import { hashPassword } from "../lib/password";
+import { isCrossOrigin } from "../lib/same-origin";
 import { INVITATION_TTL_SECONDS } from "../lib/service";
 import { requireService } from "../middleware/require-service";
 import { UserExistsError } from "../repositories/users";
@@ -125,9 +126,7 @@ invitationRoutes.post("/realms/:realm/invite/:token", async (c) => {
   const token = c.req.param("token");
   if (realm.status !== "active") return stop(c, realm, "Unavailable", "This realm is currently disabled.", 403);
 
-  // A form post from another origin is a forgery attempt, whatever it carries.
-  const origin = c.req.header("origin");
-  if (origin && origin !== new URL(c.req.url).origin) return stop(c, realm, ...GONE);
+  if (isCrossOrigin(c)) return stop(c, realm, ...GONE);
 
   const found = await usable(c, token);
   if (!found) return stop(c, realm, ...GONE);
