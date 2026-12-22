@@ -18,6 +18,15 @@ export type AuthorizationCodeInput = {
   authTime?: number | null;
 };
 
+/**
+ * The id of the sign-in (refresh token family, `sid`) a code starts. It follows from the code, so when a used code comes back
+ * the tokens it was exchanged for can be found and ended. The code cannot be worked out from it.
+ */
+export async function signInIdOf(code: string): Promise<string> {
+  const hex = await sha256Hex(`sign-in:${code}`);
+  return hex.slice(0, 32).replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+}
+
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 /** Single-use authorization codes, stored only as a SHA-256 of the code the client receives. */

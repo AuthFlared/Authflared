@@ -16,6 +16,13 @@ type Row = typeof signingKeys.$inferSelect;
 
 export type Signer = { kid: string; key: CryptoKey };
 
+/**
+ * Private keys this isolate already decrypted and imported, so it does that once and not for every token. They cannot be
+ * exported again, and are gone when the isolate is.
+ */
+const importedKeys = new Map<string, CryptoKey>();
+const MAX_IMPORTED_KEYS = 200;
+
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 const aad = (realmId: string, kid: string) => `${realmId}:${kid}`;
 
@@ -29,12 +36,19 @@ export class SigningKeyRepository extends ScopedRepository {
   async signer(secret: string, now = nowSeconds()): Promise<Signer> {
     const row = signingKeyAt(await this.ensurePublished(secret, now), now);
     if (!row) throw new Error("This realm has no key that may sign yet.");
+    // Whether the key may still sign was just read from the database, so a replaced key is never used from the cache.
+    const cacheKey = `${secret}:${this.realmId}:${row.kid}:${row.privateJwkIv}`;
+    const cached = importedKeys.get(cacheKey);
+    if (cached) return { kid: row.kid, key: cached };
     const jwk = await decryptPrivateJwk(
       secret,
       { ciphertext: row.privateJwkEnc, iv: row.privateJwkIv },
       aad(this.realmId, row.kid),
     );
-    return { kid: row.kid, key: await importSigningKey(jwk) };
+    const key = await importSigningKey(jwk);
+    if (importedKeys.size >= MAX_IMPORTED_KEYS) importedKeys.clear();
+    importedKeys.set(cacheKey, key);
+    return { kid: row.kid, key };
   }
 
   /** Every public key a token might be verified against, the signing one first: also the next one, and retiring ones until they are removed. */

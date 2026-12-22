@@ -169,6 +169,14 @@ export function SettingsPage({ onUpdateRealm, onDeleteRealm }: SettingsPageProps
               }
             />
           </SettingsCard>
+          <div className="settings-save">
+            <span role="status" aria-live="polite" className={status?.tone === "error" ? "settings-error" : undefined}>
+              {status?.text ?? (dirty ? "You have unsaved changes." : "All changes saved.")}
+            </span>
+            <Button icon={<Check size={15} />} disabled={!dirty || saving} onClick={() => void save()}>
+              {saving ? "Saving…" : "Save changes"}
+            </Button>
+          </div>
           <SigningKeysCard key={`keys-${realm.id}`} realm={realm} onSave={onUpdateRealm} />
           <RealmBrandingCard key={realm.id} realm={realm} onSave={onUpdateRealm} />
           <SettingsCard
@@ -190,14 +198,6 @@ export function SettingsPage({ onUpdateRealm, onDeleteRealm }: SettingsPageProps
               })}
             />
           </SettingsCard>
-          <div className="settings-save">
-            <span role="status" aria-live="polite" className={status?.tone === "error" ? "settings-error" : undefined}>
-              {status?.text ?? (dirty ? "You have unsaved changes." : "All changes saved.")}
-            </span>
-            <Button icon={<Check size={15} />} disabled={!dirty || saving} onClick={() => void save()}>
-              {saving ? "Saving…" : "Save changes"}
-            </Button>
-          </div>
           <RealmLifecycleCard
             realm={realm}
             onSetStatus={(next) => onUpdateRealm({ status: next })}

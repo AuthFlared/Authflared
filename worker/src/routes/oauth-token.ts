@@ -7,6 +7,7 @@ import { signJwt } from "../lib/jwt";
 import { authenticate, CORS, fail, NO_STORE, single, type OAuthContext } from "../lib/oauth-http";
 import { bytesToBase64Url, timingSafeEqual } from "../lib/secret";
 import { allowedScopeNames, SERVICE_TOKEN_TTL_SECONDS } from "../lib/service";
+import { signInIdOf } from "../repositories/authorization-codes";
 import type { Client } from "../schemas/client";
 import type { Realm } from "../schemas/realm";
 import type { User } from "../schemas/user";
@@ -175,7 +176,13 @@ async function authorizationCodeGrant(c: OAuthContext, form: Record<string, unkn
 
   // Redeeming marks the code used before anything else is checked, so a failed attempt below burns it. One try per code.
   const issued = await c.var.repositories.codes.consume(code);
-  if (!issued || issued.clientRef !== client.id || issued.redirectUri !== redirectUri) return invalid();
+  if (!issued) {
+    // A code that comes back may have been stolen, and either copy may have been first: end the sign-in it started
+    // (RFC 6749 section 4.1.2). Does nothing for a code that never existed or belongs to another client.
+    await c.var.repositories.refreshTokens.revokeFamily(await signInIdOf(code), undefined, client.id);
+    return invalid();
+  }
+  if (issued.clientRef !== client.id || issued.redirectUri !== redirectUri) return invalid();
 
   if (issued.codeChallenge) {
     if (!verifier || !PKCE_VERIFIER.test(verifier) || !timingSafeEqual(await s256(verifier), issued.codeChallenge))
@@ -190,7 +197,7 @@ async function authorizationCodeGrant(c: OAuthContext, form: Record<string, unkn
   if (!(await c.var.repositories.roles.mayUse(user.id, { clientRef: client.id }))) return invalid();
 
   const realm = c.var.realm;
-  const sid = client.grantTypes.includes("refresh_token") ? crypto.randomUUID() : undefined;
+  const sid = client.grantTypes.includes("refresh_token") ? await signInIdOf(code) : undefined;
   const refreshToken = sid
     ? await c.var.repositories.refreshTokens.issue(
         { clientRef: client.id, userId: user.id, scope: issued.scope, familyId: sid },

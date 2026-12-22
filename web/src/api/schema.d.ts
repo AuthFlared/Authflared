@@ -1498,6 +1498,8 @@ export interface components {
             id_token_signing_alg_values_supported: string[];
             token_endpoint_auth_methods_supported: string[];
             code_challenge_methods_supported: string[];
+            request_parameter_supported: boolean;
+            request_uri_parameter_supported: boolean;
             scopes_supported: string[];
             claims_supported: string[];
         };

@@ -147,11 +147,18 @@ export class RefreshTokenRepository extends ScopedRepository {
     return row !== undefined;
   }
 
-  async revokeFamily(familyId: string, now = nowSeconds()): Promise<void> {
+  async revokeFamily(familyId: string, now = nowSeconds(), clientRef?: string): Promise<void> {
     await this.orm
       .update(refreshTokens)
       .set({ revokedAt: now })
-      .where(this.inRealm(refreshTokens, eq(refreshTokens.familyId, familyId), isNull(refreshTokens.revokedAt)));
+      .where(
+        this.inRealm(
+          refreshTokens,
+          eq(refreshTokens.familyId, familyId),
+          isNull(refreshTokens.revokedAt),
+          clientRef === undefined ? undefined : eq(refreshTokens.clientRef, clientRef),
+        ),
+      );
   }
 
   /** Ends every sign-in a person has in this realm, so none of their refresh tokens (or the access tokens tied to them) work again. */

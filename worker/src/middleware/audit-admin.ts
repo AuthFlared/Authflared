@@ -2,11 +2,15 @@ import { createMiddleware } from "hono/factory";
 import type { AppEnv } from "../app";
 import { audit } from "../lib/audit";
 import { MASTER_REALM } from "../domain/admin";
+import { isServiceClient } from "../domain/client-rules";
 import { AuditEventRepository } from "../repositories/audit-events";
 import { ClientRepository } from "../repositories/clients";
 import { IdentityProviderRepository } from "../repositories/identity-providers";
+import { RealmDomainRepository } from "../repositories/realm-domains";
 import { RoleRepository } from "../repositories/roles";
+import { SsoSessionRepository } from "../repositories/sso-sessions";
 import { UserRepository } from "../repositories/users";
+import type { Client } from "../schemas/client";
 import type { NewAuditEvent } from "../schemas/audit";
 
 // Records every change made through the admin API, whether it worked or was refused: who (the signed-in administrator),
@@ -15,10 +19,9 @@ import type { NewAuditEvent } from "../schemas/audit";
 
 type Action = {
   type: string;
-  target: "realm" | "user" | "client" | "role" | "identity_provider" | "signing_key";
+  target: "realm" | "user" | "client" | "role" | "identity_provider" | "signing_key" | "domain" | "session";
   realm: string | null;
   id: string | null;
-  scoped: boolean;
 };
 
 const R = "([^/]+)";
@@ -197,52 +200,121 @@ const ROUTES: {
     target: "signing_key",
     realmAt: 1,
   },
+  {
+    method: "PUT",
+    pattern: new RegExp(`^/api/realms/${R}/clients/${R}/service-roles$`),
+    type: "client.set_service_roles",
+    target: "client",
+    realmAt: 1,
+    idAt: 2,
+  },
+  {
+    method: "PUT",
+    pattern: new RegExp(`^/api/realms/${R}/clients/${R}/service-scopes$`),
+    type: "client.set_service_scopes",
+    target: "client",
+    realmAt: 1,
+    idAt: 2,
+  },
+  {
+    method: "PUT",
+    pattern: new RegExp(`^/api/realms/${R}/roles/${R}/permissions$`),
+    type: "role.set_permissions",
+    target: "role",
+    realmAt: 1,
+    idAt: 2,
+  },
+  {
+    method: "POST",
+    pattern: new RegExp(`^/api/realms/${R}/domains$`),
+    type: "domain.create",
+    target: "domain",
+    realmAt: 1,
+  },
+  {
+    method: "DELETE",
+    pattern: new RegExp(`^/api/realms/${R}/domains/${R}$`),
+    type: "domain.delete",
+    target: "domain",
+    realmAt: 1,
+    idAt: 2,
+  },
+  {
+    method: "DELETE",
+    pattern: new RegExp(`^/api/realms/${R}/sessions/${R}$`),
+    type: "session.revoke",
+    target: "session",
+    realmAt: 1,
+    idAt: 2,
+  },
 ];
 
-function match(method: string, path: string): Action | null {
+export function match(method: string, path: string): Action | null {
   for (const route of ROUTES) {
     if (route.method !== method) continue;
     const found = path.match(route.pattern);
     if (!found) continue;
     const decode = (index?: number) => (index ? decodeURIComponent(found[index]) : null);
-    // Realm-level changes go in the master realm's log, so the trail survives deleting the realm itself.
     return {
       type: route.type,
       target: route.target,
       realm: decode(route.realmAt),
       id: decode(route.idAt),
-      scoped: route.target !== "realm",
     };
   }
   return null;
 }
 
+type Described = { id?: string; label?: string; service?: boolean };
+
 /** The few readable fields of a successful response; anything else (notably client secrets) is ignored. */
-function describe(body: unknown): { id?: string; label?: string } {
+function describe(body: unknown): Described {
   if (!body || typeof body !== "object") return {};
   const record = ((body as { client?: unknown }).client ?? body) as Record<string, unknown>;
   const text = (value: unknown) => (typeof value === "string" ? value : undefined);
   return {
     id: text(record.id),
-    label: text(record.email) ?? text(record.clientId) ?? text(record.name) ?? text(record.alias),
+    label:
+      text(record.email) ?? text(record.clientId) ?? text(record.name) ?? text(record.alias) ?? text(record.domain),
+    service: Array.isArray(record.grantTypes)
+      ? isServiceClient(record as Pick<Client, "type" | "grantTypes">)
+      : undefined,
   };
+}
+
+/** A readable name for something that already exists. Read before the change, because a deleted thing is gone afterwards. */
+async function existing(db: D1Database, realmId: string, { target, id }: Action): Promise<Described> {
+  if (!id) return {};
+  switch (target) {
+    case "user":
+      return { label: (await new UserRepository(db, realmId).get(id))?.email };
+    case "client": {
+      const client = await new ClientRepository(db, realmId).get(id);
+      return client ? { label: client.clientId, service: isServiceClient(client) } : {};
+    }
+    case "role":
+      return { label: (await new RoleRepository(db, realmId).get(id))?.name };
+    case "identity_provider":
+      return { label: (await new IdentityProviderRepository(db, realmId).get(id, ""))?.alias };
+    case "domain":
+      return { label: (await new RealmDomainRepository(db, realmId).get(id))?.domain };
+    case "session": {
+      const userId = await new SsoSessionRepository(db, realmId).userOf(id);
+      return userId ? { label: (await new UserRepository(db, realmId).get(userId))?.email } : {};
+    }
+    default:
+      return {};
+  }
 }
 
 export const auditAdminActions = createMiddleware<AppEnv>(async (c, next) => {
   const action = match(c.req.method, c.req.path);
   if (!action) return next();
 
-  // Before the change: what is about to be deleted (it is gone afterwards), and which fields an update sends.
-  let label: string | undefined;
+  // Before the change: the name of what it is made to, and which fields an update sends.
   let fields: string[] | undefined;
   const target = action.realm ? await c.var.repositories.realms.getByName(action.realm) : null;
-  if (c.req.method === "DELETE" && target && action.id) {
-    if (action.target === "user") label = (await new UserRepository(c.env.DB, target.id).get(action.id))?.email;
-    if (action.target === "client") label = (await new ClientRepository(c.env.DB, target.id).get(action.id))?.clientId;
-    if (action.target === "role") label = (await new RoleRepository(c.env.DB, target.id).get(action.id))?.name;
-    if (action.target === "identity_provider")
-      label = (await new IdentityProviderRepository(c.env.DB, target.id).get(action.id, ""))?.alias;
-  }
+  const before = target ? await existing(c.env.DB, target.id, action) : {};
   if (c.req.method === "PATCH" || c.req.method === "PUT") {
     const body = (await c.req.raw
       .clone()
@@ -256,7 +328,7 @@ export const auditAdminActions = createMiddleware<AppEnv>(async (c, next) => {
   const status = c.res.status;
   const ok = status >= 200 && status < 300;
   let reason: string | null = null;
-  let described: { id?: string; label?: string } = {};
+  let described: Described = {};
   if (c.res.headers.get("content-type")?.includes("application/json")) {
     const body = await c.res
       .clone()
@@ -271,10 +343,12 @@ export const auditAdminActions = createMiddleware<AppEnv>(async (c, next) => {
   }
   if (!ok) reason ??= `http_${status}`;
 
-  // The realm whose log gets the event. A request for a realm that does not exist has nowhere to go.
-  const master = action.scoped ? null : await c.var.repositories.realms.getByName(MASTER_REALM);
-  const logRealm = action.scoped ? target : master;
-  if (!logRealm) return;
+  // Everything goes in the log of the realm it happened in. A change to a realm itself also goes in the master realm's, so the
+  // trail survives deleting the realm. A request for a realm that does not exist has nowhere else to go.
+  const onRealm = action.target === "realm";
+  const deleted = action.type === "realm.delete" && ok;
+  const master = onRealm ? await c.var.repositories.realms.getByName(MASTER_REALM) : null;
+  const logs = new Set([deleted ? undefined : target?.id, master?.id].filter((id) => id !== undefined));
 
   const admin = c.var.admin;
   const machine = c.var.machineAdmin;
@@ -287,12 +361,13 @@ export const auditAdminActions = createMiddleware<AppEnv>(async (c, next) => {
     actorEmail: admin?.email ?? (machine ? `client:${machine.clientId}` : undefined),
     targetType: action.target,
     targetId: described.id ?? action.id ?? action.realm,
-    targetLabel: described.label ?? label ?? action.realm,
+    targetLabel: described.label ?? before.label ?? action.realm,
     details: {
-      ...(action.scoped ? {} : { realm: action.realm ?? described.label }),
+      ...(onRealm ? { realm: action.realm ?? described.label } : {}),
+      ...((described.service ?? before.service) ? { service: true } : {}),
       ...(fields ? { fields } : {}),
       status,
     },
   };
-  await audit(c, new AuditEventRepository(c.env.DB, logRealm.id), event);
+  for (const realmId of logs) await audit(c, new AuditEventRepository(c.env.DB, realmId), event);
 });

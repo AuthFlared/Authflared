@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import app from "../../src/index";
 import { randomToken } from "../../src/lib/secret";
 import { AuditEventRepository } from "../../src/repositories/audit-events";
+import { SsoSessionRepository } from "../../src/repositories/sso-sessions";
+import { match } from "../../src/middleware/audit-admin";
+import spec from "../../../api/openapi.json";
 import { adminHeaders } from "../support/admin";
 import { testEnv } from "../support/helpers";
 
@@ -349,7 +352,7 @@ describe("audit log: tokens and logout", () => {
 });
 
 describe("audit log: admin actions", () => {
-  it("records who changed what: realm changes go to the master log, the rest to the realm's own", async () => {
+  it("records who changed what: everything in the realm's own log, changes to a realm in the master log too", async () => {
     const { env } = await setup();
     const { events: master } = await events(env, "master", "?category=admin&type=realm.create");
     expect(master).toHaveLength(1);
@@ -373,6 +376,64 @@ describe("audit log: admin actions", () => {
       targetType: "client",
       targetLabel: "web-app",
     });
+  });
+
+  it("has a name for every change the admin API can make, so none goes unrecorded", () => {
+    const changes = Object.entries(spec.paths).flatMap(([path, operations]) =>
+      Object.keys(operations)
+        .filter((method) => path.startsWith("/api/") && ["post", "put", "patch", "delete"].includes(method))
+        .map((method) => [method.toUpperCase(), path.replace(/[{}]/g, "")] as const),
+    );
+    expect(changes.length).toBeGreaterThan(25);
+    expect(changes.filter(([method, path]) => !match(method, path))).toEqual([]);
+  });
+
+  it("records a change to a realm in its own log and the master realm's, once each", async () => {
+    const { env } = await setup();
+    await api(env, "/api/realms/acme", { method: "PATCH", body: { requireMfa: true } });
+    await api(env, "/api/realms/master", { method: "PATCH", body: { displayName: "Admins" } });
+    const { events: acme } = await events(env, "acme", "?type=realm.update");
+    expect(acme).toHaveLength(1);
+    expect(acme[0]).toMatchObject({ outcome: "success", targetLabel: "acme", details: { fields: ["requireMfa"] } });
+    const { events: master } = await events(env, "master", "?type=realm.update");
+    expect(master.map((event) => event.targetLabel).sort()).toEqual(["acme", "master"]);
+  });
+
+  it("records what a role or service account is allowed to do, email domains, and ended sessions, by name", async () => {
+    const { env, userId } = await setup();
+    const post = async (path: string, body: unknown) =>
+      json(await api(env, `/api/realms/acme/${path}`, { method: "POST", body }));
+    const role = await post("roles", { name: "billing" });
+    const { client } = await post("clients", { clientId: "ci-bot", name: "CI", grantTypes: ["client_credentials"] });
+    await api(env, `/api/realms/acme/roles/${role.id}/permissions`, { method: "PUT", body: { permissions: [] } });
+    await api(env, `/api/realms/acme/clients/${client.id}/service-roles`, {
+      method: "PUT",
+      body: { roleIds: [role.id] },
+    });
+    await api(env, `/api/realms/acme/clients/${client.id}/service-scopes`, { method: "PUT", body: { scopes: [] } });
+    const domain = await post("domains", { domain: "acme.co" });
+    await api(env, `/api/realms/acme/domains/${domain.id}`, { method: "DELETE" });
+    const realm = await json(await api(env, "/api/realms/acme"));
+    const sessions = new SsoSessionRepository(env.DB, realm.id);
+    await sessions.create({ userId, mfa: false }, 3600);
+    const [session] = (await sessions.listActive(3600, { limit: 1, offset: 0 })).sessions;
+    await api(env, `/api/realms/acme/sessions/${session.id}`, { method: "DELETE" });
+
+    const { events: list } = await events(env, "acme", "?category=admin&limit=100");
+    const recorded = (type: string) => list.find((event) => event.type === type);
+    expect(recorded("role.set_permissions")).toMatchObject({ outcome: "success", targetLabel: "billing" });
+    expect(recorded("client.set_service_roles")).toMatchObject({ outcome: "success", targetLabel: "ci-bot" });
+    expect(recorded("client.set_service_scopes")).toMatchObject({
+      outcome: "success",
+      targetLabel: "ci-bot",
+      details: { service: true },
+    });
+    expect(recorded("domain.create")).toMatchObject({ outcome: "success", targetLabel: "acme.co" });
+    expect(recorded("domain.delete")).toMatchObject({ outcome: "success", targetLabel: "acme.co" });
+    expect(recorded("session.revoke")).toMatchObject({ outcome: "success", targetLabel: "mia@acme.co" });
+    const created = list.filter((event) => event.type === "client.create");
+    expect(created.find((event) => event.targetLabel === "ci-bot")?.details.service).toBe(true);
+    expect(created.find((event) => event.targetLabel === "web-app")?.details.service).toBeUndefined();
   });
 
   it("keeps which fields an update touched (never the values) and remembers deleted things by name", async () => {

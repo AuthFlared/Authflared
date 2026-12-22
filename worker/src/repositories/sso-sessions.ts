@@ -120,6 +120,15 @@ export class SsoSessionRepository extends ScopedRepository {
     };
   }
 
+  /** Whose session it is. `id` is the stored one, which cannot be used to sign in. */
+  async userOf(id: string): Promise<string | null> {
+    const [row] = await this.orm
+      .select({ userId: ssoSessions.userId })
+      .from(ssoSessions)
+      .where(this.inRealm(ssoSessions, eq(ssoSessions.id, id)));
+    return row?.userId ?? null;
+  }
+
   /** Ends one session by its id (what listActive returns). False when it is unknown or already over. */
   async revoke(id: string): Promise<boolean> {
     const rows = await this.orm

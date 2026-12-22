@@ -6,6 +6,8 @@ Authflared is an Identity Provider. A flaw in it can expose every application th
 
 Authflared is pre-release (`0.x`) and has **not had an independent security review**. Do not use it to protect production systems until a stable release says otherwise.
 
+The [threat model](docs/threat-model.md) says what it defends against, how, and where it does not.
+
 ## Reporting a vulnerability
 
 **Please do not open a public issue, pull request, or discussion for a security problem.**

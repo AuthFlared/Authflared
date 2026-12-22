@@ -5,6 +5,32 @@ project will follow [Semantic Versioning](https://semver.org/) from its first ta
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-22
+
+Fixes from running the OpenID Foundation's conformance suite and from reviewing the audit log.
+
+### Fixed
+
+- An authorization code that is used twice now ends the sign-in it started, so its tokens stop working wherever sign-out is
+  checked. Before, the second use was refused but the tokens from the first kept working. This needs the client to
+  use refresh tokens; without them an access token belongs to no sign-in and lasts until it expires.
+- The authorization endpoint accepts `POST`, as OpenID Connect requires.
+- The `request` and `request_uri` parameters are refused with `request_not_supported` and `request_uri_not_supported`. Before,
+  they were ignored. Discovery says that neither is supported.
+- The audit log now records six admin changes it missed: a service account's roles and access, a role's permissions, adding and
+  removing an email domain, and ending someone's session. A test fails if a new admin route is not recorded.
+- A change to a realm's settings appears in that realm's own audit log, not only in the master realm's.
+- Audit events name the user, client or role they are about in every case, and call service accounts service accounts.
+- **Save changes** in realm settings sits directly under the settings it saves.
+
+### Added
+
+- A [threat model](docs/threat-model.md): what Authflared defends against, how, and where it does not.
+
+### Changed
+
+- A realm's signing key is decrypted and imported once per Worker isolate, not for every token.
+
 ## [0.1.0] - 2026-12-22
 
 First public preview. Authflared is pre-release and has not had an independent security review.
