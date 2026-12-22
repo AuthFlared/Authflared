@@ -7,6 +7,15 @@ project will follow [Semantic Versioning](https://semver.org/) from its first ta
 
 First public preview. Authflared is pre-release and has not had an independent security review.
 
+### Security
+
+- The account lockout holds when many sign-ins arrive at once. Each attempt is now charged before the password is checked;
+  before, parallel requests could each be checked before the failure count moved.
+- A refresh token replayed, or a person signed out, while a refresh is in progress now always ends the sign-in. Before, the
+  replacement token could be stored just after the sign-in was revoked and keep working.
+- Wrong emailed sign-in codes count towards the account lockout, so starting new sign-ins gives no extra guesses.
+- Password sign-in is rate limited per client IP (`LOGIN_LIMITER` in `wrangler.jsonc`, 30 a minute).
+
 ### Removed
 
 - Console screens and controls that did nothing: the Webhooks and API keys pages, and the self-service registration and email

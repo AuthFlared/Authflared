@@ -197,6 +197,7 @@ async function authorizationCodeGrant(c: OAuthContext, form: Record<string, unkn
         realm.refreshTokenTtl,
       )
     : undefined;
+  if (refreshToken === null) return invalid();
   return tokenResponse(
     { c, realm, client, user, scope: issued.scope, nonce: issued.nonce, refreshToken, sid, authTime: issued.authTime },
     secret,
@@ -232,6 +233,7 @@ async function refreshTokenGrant(c: OAuthContext, form: Record<string, unknown>,
         realm.refreshTokenTtl,
       )
     : undefined;
+  if (refreshToken === null) return invalid(); // the sign-in was ended while this request was running
   return tokenResponse({ c, realm, client, user, scope, nonce: null, refreshToken, sid: grant.familyId }, secret);
 }
 

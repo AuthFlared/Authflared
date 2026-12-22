@@ -5,6 +5,7 @@ import { AuthorizationCodeRepository } from "../../src/repositories/authorizatio
 import { ClientRepository } from "../../src/repositories/clients";
 import { LoginSessionRepository } from "../../src/repositories/login-sessions";
 import { RealmRepository } from "../../src/repositories/realms";
+import { RefreshTokenRepository } from "../../src/repositories/refresh-tokens";
 import { UserRepository } from "../../src/repositories/users";
 import { createTestDb } from "../support/d1";
 
@@ -204,14 +205,14 @@ describe("UserRepository sign-in methods", () => {
     const { db, a, one } = await setup();
     const users = new UserRepository(db, a.id);
     const lock = async () => (await users.findForLogin("mia@acme.co"))!.lockedUntil;
-    for (let n = 0; n < 4; n += 1) await users.recordFailedLogin(one.user.id, 5, 900, 1_000);
+    for (let n = 0; n < 4; n += 1) await users.reserveAttempt(one.user.id, 5, 900, 1_000);
     expect(await lock()).toBeNull();
-    await users.recordFailedLogin(one.user.id, 5, 900, 1_000);
+    await users.reserveAttempt(one.user.id, 5, 900, 1_000);
     expect(await lock()).toBe(1_900);
 
-    await users.recordFailedLogin(one.user.id, 5, 900, 2_000); // the lock has expired: this is failure number one again
+    await users.reserveAttempt(one.user.id, 5, 900, 2_000); // the lock has expired: this is failure number one again
     expect(await lock()).toBeNull();
-    for (let n = 0; n < 4; n += 1) await users.recordFailedLogin(one.user.id, 5, 900, 2_000);
+    for (let n = 0; n < 4; n += 1) await users.reserveAttempt(one.user.id, 5, 900, 2_000);
     expect(await lock()).toBe(2_900);
 
     await users.recordSuccessfulLogin(one.user.id, 3_000);
@@ -219,12 +220,51 @@ describe("UserRepository sign-in methods", () => {
     expect((await users.get(one.user.id))?.lastActiveAt).toBe(new Date(3_000_000).toISOString());
   });
 
+  it("gives an attempt back without forgetting earlier failures, and never goes below zero", async () => {
+    const { db, a, b, one } = await setup();
+    const users = new UserRepository(db, a.id);
+    const state = () =>
+      db
+        .prepare("SELECT failed_login_count AS n, locked_until AS l FROM users WHERE id = ?")
+        .bind(one.user.id)
+        .first<{ n: number; l: number | null }>();
+    for (let n = 0; n < 5; n += 1) expect(await users.reserveAttempt(one.user.id, 5, 900, 1_000)).toBe(true);
+    expect(await users.reserveAttempt(one.user.id, 5, 900, 1_000)).toBe(false);
+    await new UserRepository(db, b.id).releaseAttempt(one.user.id); // another realm changes nothing
+    expect(await state()).toEqual({ n: 5, l: 1_900 });
+    await users.releaseAttempt(one.user.id);
+    expect(await state()).toEqual({ n: 4, l: null });
+    for (let n = 0; n < 6; n += 1) await users.releaseAttempt(one.user.id);
+    expect(await state()).toEqual({ n: 0, l: null });
+  });
+
   it("setting a password clears a lockout", async () => {
     const { db, a, one } = await setup();
     const users = new UserRepository(db, a.id);
-    for (let n = 0; n < 5; n += 1) await users.recordFailedLogin(one.user.id, 5, 900, 1_000);
+    for (let n = 0; n < 5; n += 1) await users.reserveAttempt(one.user.id, 5, 900, 1_000);
     expect((await users.findForLogin("mia@acme.co"))?.lockedUntil).not.toBeNull();
     await users.setPassword(one.user.id, "new-hash");
     expect((await users.findForLogin("mia@acme.co"))?.lockedUntil).toBeNull();
   });
+});
+
+describe("RefreshTokenRepository", () => {
+  it.each(["a replay of the old token", "a sign-out"])(
+    "never hands out a replacement when %s ends the sign-in before it is stored",
+    async (cause) => {
+      const { db, a, one } = await setup();
+      const tokens = new RefreshTokenRepository(db, a.id);
+      const input = { clientRef: one.client.id, userId: one.user.id, scope: "openid", familyId: "family-1" };
+      const first = (await tokens.issue(input, 3600))!;
+      expect(await tokens.redeem(first, one.client.id, true)).not.toBeNull();
+
+      if (cause === "a sign-out") await tokens.revokeAllForUser(one.user.id);
+      else expect(await tokens.redeem(first, one.client.id, true)).toBeNull();
+
+      expect(await tokens.issue(input, 3600)).toBeNull();
+      expect(await tokens.isFamilyActive("family-1")).toBe(false);
+      // The person's next sign-in is a new family and is not affected.
+      expect(await tokens.issue({ ...input, familyId: "family-2" }, 3600)).not.toBeNull();
+    },
+  );
 });

@@ -3,6 +3,7 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { randomToken } from "../lib/secret";
 import { contentSecurityPolicy, layout } from "./layout";
 import type { SafeHtml } from "./html";
+import { errorPage } from "./pages";
 import { imageOrigins, type Branding } from "./theme";
 
 /** Renders a hosted page with the security headers every sign-in page needs. */
@@ -18,4 +19,10 @@ export function renderPage(c: Context, page: { title: string; content: SafeHtml;
     // same-origin check on the sign-in POST reject every real sign-in. "same-origin" still sends nothing to other sites.
     "Referrer-Policy": "same-origin",
   });
+}
+
+/** The page for a caller over a rate limit. It says nothing about any account. */
+export function renderTooManyRequests(c: Context, branding: Branding) {
+  c.header("Retry-After", "60");
+  return renderPage(c, errorPage({ title: "Too many requests", message: "Please wait a minute and try again." }), branding, { status: 429 });
 }

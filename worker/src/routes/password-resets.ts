@@ -4,6 +4,7 @@ import type { Context } from "hono";
 import type { AppEnv } from "../app";
 import { hashPassword } from "../lib/password";
 import { mailerConfigured, sendMail } from "../lib/mailer";
+import { clientIp, withinLimit } from "../lib/rate-limit";
 import { PASSWORD_RESET_COOLDOWN_SECONDS, PASSWORD_RESET_TTL_SECONDS } from "../lib/service";
 import { requireService } from "../middleware/require-service";
 import type { Realm } from "../schemas/realm";
@@ -14,7 +15,7 @@ import {
   passwordResetDonePage,
   resetPasswordPage,
 } from "../views/pages";
-import { renderPage } from "../views/respond";
+import { renderPage, renderTooManyRequests } from "../views/respond";
 import { brandingOf } from "../views/realm-branding";
 
 // Password reset: how someone who has forgotten their password chooses a new one.
@@ -228,8 +229,7 @@ passwordResetRoutes.post("/realms/:realm/forgot-password", async (c) => {
   // Per client IP, before anything is looked up, so the answer says nothing about any account. (The per-person cooldown
   // below stops an inbox being flooded from many IPs.) The binding is declared in wrangler.jsonc; without it (local
   // tests) there is no limit.
-  const ip = c.req.header("cf-connecting-ip") ?? "unknown";
-  if (c.env.FORGOT_PASSWORD_LIMITER && !(await c.env.FORGOT_PASSWORD_LIMITER.limit({ key: `forgot:${ip}` })).success) {
+  if (!(await withinLimit(c.env.FORGOT_PASSWORD_LIMITER, `forgot:${clientIp(c)}`))) {
     await c.var.record({
       category: "authentication",
       type: "password_reset.request",
@@ -237,13 +237,7 @@ passwordResetRoutes.post("/realms/:realm/forgot-password", async (c) => {
       reason: "rate_limited",
       details: { via: "forgot_password" },
     });
-    c.header("Retry-After", "60");
-    return renderPage(
-      c,
-      errorPage({ title: "Too many requests", message: "Please wait a minute and try again." }),
-      brandingOf(realm),
-      { status: 429 },
-    );
+    return renderTooManyRequests(c, brandingOf(realm));
   }
 
   const form = await c.req.parseBody();

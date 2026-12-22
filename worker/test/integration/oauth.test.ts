@@ -446,6 +446,49 @@ describe("POST /oauth/login", () => {
       expect((await login(env, { session: token, email, password: PASSWORD })).status).toBe(302);
     });
 
+    it("checks at most five passwords however many requests arrive at once", async () => {
+      const { env, email } = await setup();
+      const { token } = await open(env);
+      const guesses = [...Array.from({ length: 29 }, (_, n) => `wrong-password-${n}`), PASSWORD];
+      const results = await Promise.all(guesses.map((password) => login(env, { session: token, email, password })));
+      expect(results.map((res) => res.status)).toEqual(guesses.map(() => 401)); // the right one came after the budget was spent
+      const reasons = await env.DB.prepare(
+        "SELECT reason, COUNT(*) AS n FROM audit_events WHERE type = 'login' AND actor_email = 'mia@acme.co' GROUP BY reason ORDER BY reason",
+      ).all();
+      expect(reasons.results).toEqual([
+        { reason: "account_locked", n: 25 },
+        { reason: "wrong_password", n: 5 },
+      ]);
+    });
+
+    it("accepts the right password on the last attempt before the lock", async () => {
+      const { env, email } = await setup();
+      const { token } = await open(env);
+      for (let n = 0; n < 4; n += 1) await login(env, { session: token, email, password: `wrong-password-${n}` });
+      expect((await login(env, { session: token, email, password: PASSWORD })).status).toBe(302);
+    });
+
+    it("is rate limited per client IP before anything is looked up", async () => {
+      const { env, email } = await setup();
+      const { token } = await open(env);
+      const keys: string[] = [];
+      const limited = {
+        ...env,
+        LOGIN_LIMITER: {
+          limit: async ({ key }: { key: string }) => {
+            keys.push(key);
+            return { success: false };
+          },
+        },
+      } as unknown as Env;
+      const res = await login(limited, { session: token, email, password: PASSWORD });
+      expect(res.status).toBe(429);
+      expect(res.headers.get("retry-after")).toBe("60");
+      expect(res.headers.get("location")).toBeNull();
+      expect(keys).toEqual(["login:unknown"]); // no Cloudflare in front of the tests, so no address
+      expect((await login(env, { session: token, email, password: PASSWORD })).status).toBe(302);
+    });
+
     it("an administrator setting a new password lifts the lock", async () => {
       const { env, email, user } = await setup();
       const { token } = await open(env);

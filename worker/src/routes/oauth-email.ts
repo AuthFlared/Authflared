@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
 import type { Context } from "hono";
 import type { AppEnv } from "../app";
+import { ACCOUNT_LOCKOUT } from "../domain/lockout";
 import {
   EMAIL_CODE_MAX_FAILURES,
   EMAIL_CODE_MAX_SENDS,
@@ -13,13 +14,14 @@ import {
   normalizeEmailCode,
 } from "../lib/email-code";
 import { mailerConfigured, sendMail } from "../lib/mailer";
+import { clientIp, withinLimit } from "../lib/rate-limit";
 import { timingSafeEqual } from "../lib/secret";
 import type { Client } from "../schemas/client";
 import type { LoginSession } from "../repositories/login-sessions";
 import type { Realm } from "../schemas/realm";
 import { emailCodePage, errorPage, loginPage } from "../views/pages";
 import { brandingOf } from "../views/realm-branding";
-import { renderPage } from "../views/respond";
+import { renderPage, renderTooManyRequests } from "../views/respond";
 import {
   COOKIE,
   beginSecondStep,
@@ -161,24 +163,11 @@ emailCodeRoutes.post("/realms/:realm/oauth/email-code", async (c) => {
     });
 
   // Per client IP and per address, before anything is looked up, so the answer says nothing about any account and an inbox
-  // cannot be flooded from many sign-in attempts. Without the binding (local tests) there is no limit.
-  const limiter = c.env.FORGOT_PASSWORD_LIMITER;
-  const ip = c.req.header("cf-connecting-ip") ?? "unknown";
-  if (
-    limiter &&
-    !(
-      (await limiter.limit({ key: `email-code-ip:${ip}` })).success &&
-      (await limiter.limit({ key: `email-code:${realm.id}:${email}` })).success
-    )
-  ) {
+  // cannot be flooded from many sign-in attempts.
+  const keys = [`email-code-ip:${clientIp(c)}`, `email-code:${realm.id}:${email}`];
+  if (!(await withinLimit(c.env.FORGOT_PASSWORD_LIMITER, ...keys))) {
     await record("failure", "rate_limited");
-    c.header("Retry-After", "60");
-    return renderPage(
-      c,
-      errorPage({ title: "Too many requests", message: "Please wait a minute and try again." }),
-      brandingOf(realm, client),
-      { status: 429 },
-    );
+    return renderTooManyRequests(c, brandingOf(realm, client));
   }
 
   const used = await c.var.repositories.emailCodes.usage(token);
@@ -274,6 +263,13 @@ emailCodeRoutes.post("/realms/:realm/oauth/email-code/verify", async (c) => {
     await record("failure", "no_live_code");
     return codePage(c, g, email, { error: wrong }, 400);
   }
+  // Charge the account too. The guesses above belong to this one sign-in, and anyone can start another: without this, a
+  // six-digit code could be guessed at for as long as they kept asking for new ones.
+  const { users } = c.var.repositories;
+  if (row.userId && !(await users.reserveAttempt(row.userId, ACCOUNT_LOCKOUT.maxAttempts, ACCOUNT_LOCKOUT.seconds))) {
+    await record("failure", "account_locked", { actorId: row.userId, actorEmail: row.email });
+    return codePage(c, g, email, { error: wrong }, 400);
+  }
   // Always hash and compare, even when nobody was sent a code, so every address takes the same time.
   const given = await hashEmailCode(secret, realm.id, token, code);
   const matches = timingSafeEqual(given, row.codeHash) && row.userId !== null;
@@ -286,9 +282,11 @@ emailCodeRoutes.post("/realms/:realm/oauth/email-code/verify", async (c) => {
     return codePage(c, g, email, { error: wrong }, 400);
   }
 
-  // The code was right, but the account may have been disabled or locked since it was sent.
-  const found = await c.var.repositories.users.getForSecondStep(row.userId);
-  if (!found || found.user.status !== "active" || (found.lockedUntil && found.lockedUntil > nowSeconds())) {
+  await users.releaseAttempt(row.userId);
+
+  // The code was right, but the account may have been disabled since it was sent.
+  const found = await users.getForSecondStep(row.userId);
+  if (!found || found.user.status !== "active") {
     await record("failure", "user_unavailable", { actorId: row.userId, actorEmail: row.email });
     return codePage(c, g, email, { error: wrong }, 400);
   }

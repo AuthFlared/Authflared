@@ -47,11 +47,14 @@
   // 00:15 UTC every day: archives the day that just ended.
   "triggers": { "crons": ["15 0 * * *"] },
 
-  // Limits how often one client IP can use the "Forgot your password?" form (5 requests per minute).
   "ratelimits": [
+    // The "Forgot your password?" form, and emailed sign-in codes: 5 requests per minute per client IP.
     { "name": "FORGOT_PASSWORD_LIMITER", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } },
     // POST /discover (email -> realm): 20 lookups per minute per client IP, so customer domains cannot be walked quickly.
-    { "name": "DISCOVERY_LIMITER", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }
+    { "name": "DISCOVERY_LIMITER", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } },
+    // The password form: 30 attempts per minute per client IP, so one caller cannot try passwords across many accounts
+    // quickly. Raise it if many people sign in from one shared office address at the same moment.
+    { "name": "LOGIN_LIMITER", "namespace_id": "1003", "simple": { "limit": 30, "period": 60 } }
   ]
 
   // Add as the project grows (create with `wrangler kv namespace create`):

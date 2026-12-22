@@ -1,4 +1,4 @@
-import { and, count, desc, eq, getTableColumns, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, getTableColumns, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { CreateUser, UpdateUser, User, UserListFilter, UserSummary } from "../schemas/user";
 import { users } from "./schema";
 import { ScopedRepository } from "./scoped";
@@ -190,22 +190,9 @@ export class UserRepository extends ScopedRepository {
     return result.meta.changes > 0;
   }
 
-  /** Counts a wrong password and locks the account for `lockSeconds` once `maxAttempts` is reached. A lock that has
-   *  expired starts the count again from one. */
-  async recordFailedLogin(id: string, maxAttempts: number, lockSeconds: number, now = nowSeconds()): Promise<void> {
-    const failures = nextFailureCount(now);
-    await this.orm
-      .update(users)
-      .set({
-        failedLoginCount: failures,
-        lockedUntil: sql`CASE WHEN (${failures}) >= ${maxAttempts} THEN ${now + lockSeconds} ELSE NULL END`,
-      })
-      .where(this.inRealm(users, eq(users.id, id)));
-  }
-
   /**
-   * Charges one sign-in attempt to the account BEFORE the code is checked, in one statement: returns false (and charges nothing) when
-   * the account is locked, otherwise counts the attempt and locks the account when this was the `maxAttempts`th. Because the charge
+   * Charges one sign-in attempt to the account BEFORE the password or code is checked, in one statement: returns false (and
+   * charges nothing) when the account is locked, otherwise counts the attempt and locks the account when this was the `maxAttempts`th. Because the charge
    * comes first, any number of parallel requests share the same few attempts; a success resets the count (recordSuccessfulLogin).
    */
   async reserveAttempt(id: string, maxAttempts: number, lockSeconds: number, now = nowSeconds()): Promise<boolean> {
@@ -221,6 +208,17 @@ export class UserRepository extends ScopedRepository {
     // Not meta.changes: the users_touch_updated_at trigger's own UPDATE is counted too on remote D1 (2 for one row), which made
     // every reservation look refused and ended each second step on its first code as "account locked".
     return rows.length === 1;
+  }
+
+  /**
+   * Gives back one attempt charged by reserveAttempt, for a first factor that turned out to be right. Earlier failures stay
+   * counted (only a finished sign-in clears them), and a lock goes only because the count is below the limit again.
+   */
+  async releaseAttempt(id: string): Promise<void> {
+    await this.orm
+      .update(users)
+      .set({ failedLoginCount: sql`${users.failedLoginCount} - 1`, lockedUntil: null })
+      .where(this.inRealm(users, eq(users.id, id), gt(users.failedLoginCount, 0)));
   }
 
   async recordSuccessfulLogin(id: string, now = nowSeconds()): Promise<void> {

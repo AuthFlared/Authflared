@@ -205,12 +205,37 @@ describe("signing in with an emailed code", () => {
       expect((await verify(env, token, wrongCode(real))).status).toBe(400);
     expect((await verify(env, token, real)).status).toBe(400); // too many guesses: the real code no longer counts
 
+    // Those guesses also locked the account, so no new code is sent until the lock ends.
+    await ageCode(env);
+    expect((await send(env, token)).status).toBe(200);
+    expect(sent).toHaveLength(1);
+    await env.DB.prepare("UPDATE users SET locked_until = 1").run();
+
     await ageCode(env);
     expect((await send(env, token)).status).toBe(200);
     expect(sent).toHaveLength(2);
     const fresh = codeInMail(sent[1]);
     expect((await verify(env, token, real)).status).toBe(400); // the old code was replaced
     expect((await verify(env, token, fresh)).status).toBe(302);
+  });
+
+  it("shares one budget of guesses across every sign-in started for the account", async () => {
+    const { env } = await setup();
+    const attempts = [];
+    for (let i = 0; i < 4; i++) {
+      const { token } = await openSignIn(env);
+      await send(env, token);
+      attempts.push({ token, code: codeInMail(sent[i]) });
+    }
+    await Promise.all(
+      attempts.slice(0, 3).flatMap(({ token, code }) => [1, 2, 3].map(() => verify(env, token, wrongCode(code)))),
+    );
+    const wrong = await env.DB.prepare("SELECT COUNT(*) AS n FROM audit_events WHERE reason = 'wrong_code'").first();
+    expect(wrong).toEqual({ n: 5 });
+    // Even the right code on an untouched sign-in is refused, with the same page as a wrong one.
+    const last = await verify(env, attempts[3]!.token, attempts[3]!.code);
+    expect(last.status).toBe(400);
+    expect(await last.text()).toContain("wrong or has expired");
   });
 
   it("refuses an immediate resend and stops resending after the limit", async () => {

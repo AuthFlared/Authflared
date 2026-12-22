@@ -1,5 +1,5 @@
 import { randomToken, sha256Hex } from "../lib/secret";
-import { eq, gt, isNull, lte } from "drizzle-orm";
+import { eq, gt, isNull, lte, max, sql } from "drizzle-orm";
 import { refreshTokens } from "./schema";
 import { ScopedRepository } from "./scoped";
 
@@ -13,24 +13,36 @@ const nowSeconds = () => Math.floor(Date.now() / 1000);
  * has a copy they should not, so the whole family is revoked.
  */
 export class RefreshTokenRepository extends ScopedRepository {
-  /** Stores a new token and returns the value to give the client. Pass `familyId` to continue a family after rotation. */
+  /**
+   * Stores a new token and returns the value to give the client. Null when the family has been revoked: a replay or a
+   * sign-out can land between redeeming the old token and storing its replacement. The insert reads the family's state in
+   * the same statement, so the replacement is then stored already revoked and can never outlive its family.
+   */
   async issue(
-    input: { clientRef: string; userId: string; scope: string; familyId?: string },
+    input: { clientRef: string; userId: string; scope: string; familyId: string },
     ttlSeconds: number,
     now = nowSeconds(),
-  ): Promise<string> {
+  ): Promise<string | null> {
     const token = randomToken(32);
     await this.purgeExpired(now);
-    await this.orm.insert(refreshTokens).values({
-      id: await sha256Hex(token),
-      realmId: this.realmId,
-      clientRef: input.clientRef,
-      userId: input.userId,
-      familyId: input.familyId ?? crypto.randomUUID(),
-      scope: input.scope,
-      expiresAt: now + ttlSeconds,
-    });
-    return token;
+    const familyRevokedAt = this.orm
+      .select({ at: max(refreshTokens.revokedAt) })
+      .from(refreshTokens)
+      .where(this.inRealm(refreshTokens, eq(refreshTokens.familyId, input.familyId)));
+    const [stored] = await this.orm
+      .insert(refreshTokens)
+      .values({
+        id: await sha256Hex(token),
+        realmId: this.realmId,
+        clientRef: input.clientRef,
+        userId: input.userId,
+        familyId: input.familyId,
+        scope: input.scope,
+        expiresAt: now + ttlSeconds,
+        revokedAt: sql`(${familyRevokedAt})`,
+      })
+      .returning({ revokedAt: refreshTokens.revokedAt });
+    return stored && stored.revokedAt === null ? token : null;
   }
 
   /**

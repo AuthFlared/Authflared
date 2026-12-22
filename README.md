@@ -169,7 +169,8 @@ Security properties:
 
 - The sign-in form is bound to the request by a random token held in an `HttpOnly`, `SameSite=Lax` cookie (and echoed in a hidden field). A page on another site cannot forge a matching pair. Requests whose `Origin` is another site are refused.
 - Only the SHA-256 of that token, and of the authorization code, is stored.
-- Every failed sign-in says "Invalid email or password", takes the same time, and behaves the same for unknown, disabled, invited, and password-less accounts. Five failures lock the account for 15 minutes; setting a new password lifts the lock.
+- Every failed sign-in says "Invalid email or password", takes the same time, and behaves the same for unknown, disabled, invited, and password-less accounts. Five failures lock the account for 15 minutes; setting a new password lifts the lock. Every attempt is charged before the password is checked, so sending many at once gives no extra guesses.
+- Password sign-in is also rate limited per client IP (30 a minute, the `LOGIN_LIMITER` binding in `wrangler.jsonc`; over the limit answers `429` before any account is looked up). Raise it if many people share one address.
 - Pages use a strict Content-Security-Policy (no scripts, one nonce'd stylesheet), `X-Frame-Options: DENY`, and `no-store`. They make no third-party requests.
 - A realm that requires MFA refuses every sign-in until a second factor exists, rather than skipping the requirement.
 - Passwords are PBKDF2-HMAC-SHA256 with a per-user salt. Cloudflare Workers caps PBKDF2 at 100,000 iterations, which is below current OWASP guidance, so the lockout matters. Hashing takes CPU time, so use a Workers plan whose CPU limit allows it.
@@ -281,7 +282,8 @@ Either way the next page says "If this address can sign in here, we sent a code"
 Entering the code continues exactly as after a correct password: a person with an authenticator, or any person in a realm with `requireMfa`, still gets the second step.
 
 - The code is random, lives 10 minutes, works once, and is replaced by a resend. Only an HMAC of it (under the Worker secret, bound to the realm and the sign-in attempt) is stored in `email_codes`.
-- 5 wrong guesses kill the code (guesses are charged before the code is compared, so parallel guesses share the 5). A resend needs a minute since the last send and gives 5 new guesses; one sign-in attempt can send at most 4 codes.
+- 5 wrong guesses kill the code (guesses are charged before the code is compared, so parallel guesses share the 5). A resend needs a minute since the last send; one sign-in attempt can send at most 4 codes.
+- Wrong codes also count towards the account lockout, together with wrong passwords and wrong authenticator codes: 5 failures, then 15 minutes. Starting another sign-in gives no extra guesses.
 - Per client IP and per address, the `FORGOT_PASSWORD_LIMITER` binding applies before anything is looked up (over the limit answers `429`). Without the binding there is no such limit.
 - The audit log records `email_code.send` and `login` events (with `details.method = "email_code"`), never the code.
 - A successful sign-in this way does not mark the address as verified.

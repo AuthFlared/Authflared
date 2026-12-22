@@ -9,6 +9,7 @@ import { MASTER_REALM } from "../domain/admin";
 import { domainOfEmail } from "../domain/realm-domain-rules";
 import { issuerOf } from "../lib/issuer";
 import { CORS } from "../lib/oauth-http";
+import { clientIp, withinLimit } from "../lib/rate-limit";
 import { RealmDomainTakenError } from "../repositories/realm-domains";
 
 // Admin handlers read repositories bound to the realm in the URL by withRealmScope. The public lookup reads the one
@@ -62,9 +63,7 @@ export const discoveryRoutes = createApp().openapi(discoverRealmRoute, async (c)
   const headers = { ...CORS, "Cache-Control": "no-store" };
   // Per client IP, before anything is looked up, so the list of customer domains cannot be walked quickly. Without the
   // binding (local tests) there is no limit.
-  const limiter = c.env.DISCOVERY_LIMITER;
-  const ip = c.req.header("cf-connecting-ip") ?? "unknown";
-  if (limiter && !(await limiter.limit({ key: `discover:${ip}` })).success)
+  if (!(await withinLimit(c.env.DISCOVERY_LIMITER, `discover:${clientIp(c)}`)))
     return c.json(
       { error: { code: "rate_limited" as const, message: "Too many lookups. Please wait a minute and try again." } },
       429,

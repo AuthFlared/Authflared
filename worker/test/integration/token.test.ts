@@ -620,6 +620,30 @@ describe("POST /oauth/token: refresh_token", () => {
     expect((await json(await refresh(env, secret, next.refresh_token))).error).toBe("invalid_grant"); // so the newest one is dead too
   });
 
+  it("leaves no working token behind when a token is presented several times at once", async () => {
+    const { env, secret, userId } = await setup();
+    const { code, verifier } = await getCode(env);
+    const authorization = basic("web-app", secret);
+    const first = await json(
+      await token(
+        env,
+        { grant_type: "authorization_code", code, redirect_uri: REDIRECT, code_verifier: verifier! },
+        { authorization },
+      ),
+    );
+    const refresh = (value: string) =>
+      token(env, { grant_type: "refresh_token", refresh_token: value }, { authorization });
+    const results = await Promise.all(Array.from({ length: 5 }, () => refresh(first.refresh_token)));
+    for (const res of results.filter((res) => res.status === 200))
+      expect((await refresh((await json(res)).refresh_token)).status).toBe(400);
+    const live = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM refresh_tokens WHERE revoked_at IS NULL AND user_id = ?",
+    )
+      .bind(userId)
+      .first();
+    expect(live).toEqual({ n: 0 });
+  });
+
   it("with rotation off, keeps the same token valid and does not reissue it", async () => {
     const { env, secret, tokens } = await first({ realm: { refreshTokenRotation: false } });
     for (let attempt = 0; attempt < 2; attempt++) {

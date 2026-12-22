@@ -2,22 +2,25 @@ import { Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { Context } from "hono";
 import type { AppEnv } from "../app";
+import { ACCOUNT_LOCKOUT } from "../domain/lockout";
 import { generateRecoveryCodes, hashRecoveryCode, normalizeRecoveryCode } from "../lib/recovery-codes";
 import { open as openSealed, seal } from "../lib/seal";
 import { qrSvg } from "../lib/qr";
 import { base32Encode, generateTotpSecret, matchTotp, otpauthUri } from "../lib/totp";
 import { issuerOf } from "../lib/issuer";
 import { mailerConfigured } from "../lib/mailer";
-import { clearSsoCookie, getSsoToken, setSsoCookie } from "../lib/sso-cookie";
+import { clientIp, withinLimit } from "../lib/rate-limit";
+import { getSsoToken, setSsoCookie } from "../lib/sso-cookie";
 import { verifyPassword, spendPasswordTime } from "../lib/password";
 import { withHtmlRealmScope } from "../middleware/repositories";
 import type { LoginSession } from "../repositories/login-sessions";
+import type { UserRepository } from "../repositories/users";
 import type { Client } from "../schemas/client";
 import type { Realm } from "../schemas/realm";
 import type { User } from "../schemas/user";
 import { errorPage, loginPage, mfaChallengePage, mfaEnrollPage, recoveryCodesPage } from "../views/pages";
 import { providerBrand } from "../views/provider-brands";
-import { renderPage } from "../views/respond";
+import { renderPage, renderTooManyRequests } from "../views/respond";
 import { brandingOf } from "../views/realm-branding";
 
 // The browser-facing half of OAuth 2.0 / OpenID Connect: the URL a client sends people to, and the form they sign in with.
@@ -28,8 +31,6 @@ import { brandingOf } from "../views/realm-branding";
 // Exchanging that code for tokens is a separate (token) endpoint.
 
 export const COOKIE = "af_login";
-const MAX_FAILED_ATTEMPTS = 5;
-const LOCK_SECONDS = 15 * 60;
 // Second step. A person has this long between the right password and the right code; this many wrong codes end the attempt.
 const MFA_STEP_SECONDS = 5 * 60;
 const MFA_MAX_FAILURES = 5;
@@ -331,6 +332,32 @@ oauthRoutes.get("/realms/:realm/oauth/authorize", async (c) => {
   );
 });
 
+/**
+ * Whose password this is, or why it was refused (for the log only: the page says the same thing every time). The attempt is
+ * charged to the account BEFORE the password is checked, so parallel guesses share the same few attempts, and given back when
+ * the password is right. Every path spends one password check, so timing does not reveal which emails exist.
+ */
+async function checkPassword(
+  users: UserRepository,
+  email: string,
+  password: string,
+): Promise<{ user: User } | { refused: string; userId?: string }> {
+  const found = await users.findForLogin(email);
+  const refuse = async (refused: string) => {
+    await spendPasswordTime(password);
+    return { refused, userId: found?.user.id };
+  };
+  if (!found) return refuse("unknown_user");
+  const { user, passwordHash } = found;
+  if (user.status !== "active") return refuse(`user_${user.status}`);
+  if (!passwordHash) return refuse("no_password");
+  if (!(await users.reserveAttempt(user.id, ACCOUNT_LOCKOUT.maxAttempts, ACCOUNT_LOCKOUT.seconds)))
+    return refuse("account_locked");
+  if (!(await verifyPassword(password, passwordHash))) return { refused: "wrong_password", userId: user.id };
+  await users.releaseAttempt(user.id);
+  return { user };
+}
+
 oauthRoutes.post("/realms/:realm/oauth/login", async (c) => {
   const realm = c.var.realm;
   // One event per sign-in attempt. `email` is what was typed, so a failed attempt shows who was being tried.
@@ -357,6 +384,12 @@ oauthRoutes.post("/realms/:realm/oauth/login", async (c) => {
   // A form post from another origin is a forgery attempt, whatever it carries.
   const origin = c.req.header("origin");
   if (origin && origin !== new URL(c.req.url).origin) return expired("cross_origin");
+
+  // Per client IP, before anything is looked up: the lockout protects one account, this slows one caller trying many.
+  if (!(await withinLimit(c.env.LOGIN_LIMITER, `login:${clientIp(c)}`))) {
+    await record("failure", "rate_limited");
+    return renderTooManyRequests(c, brandingOf(realm));
+  }
 
   const form = await c.req.parseBody();
   const token = typeof form.session === "string" ? form.session : "";
@@ -391,41 +424,26 @@ oauthRoutes.post("/realms/:realm/oauth/login", async (c) => {
   }
 
   // Every failure says the same thing and takes the same time, so the page cannot be used to learn which emails exist.
-  const found = await c.var.repositories.users.findForLogin(email);
-  const now = Math.floor(Date.now() / 1000);
-  const usable =
-    found && found.user.status === "active" && found.passwordHash && !(found.lockedUntil && found.lockedUntil > now);
-  let verified = false;
-  if (usable) {
-    verified = await verifyPassword(password, found.passwordHash!);
-    if (!verified) await c.var.repositories.users.recordFailedLogin(found.user.id, MAX_FAILED_ATTEMPTS, LOCK_SECONDS);
-  } else {
-    await spendPasswordTime(password);
-  }
-  if (!verified || !found) {
-    // The page says the same thing for all of these. The log can be specific, because only an administrator reads it.
-    const reason = !found
-      ? "unknown_user"
-      : found.user.status !== "active"
-        ? `user_${found.user.status}`
-        : !found.passwordHash
-          ? "no_password"
-          : found.lockedUntil && found.lockedUntil > now
-            ? "account_locked"
-            : "wrong_password";
-    await record("failure", reason, { actorId: found?.user.id, actorEmail: email, clientId: client.clientId });
+  const checked = await checkPassword(c.var.repositories.users, email, password);
+  if ("refused" in checked) {
+    await record("failure", checked.refused, {
+      actorId: checked.userId,
+      actorEmail: email,
+      clientId: client.clientId,
+    });
     return again("Invalid email or password.");
   }
+  const { user } = checked;
 
   // A second factor applies when the user has a confirmed one, or the realm requires everyone to have one. Until it is
   // satisfied no authorization code is issued, and the lockout counter is NOT reset by the password alone.
-  const factor = await c.var.repositories.mfa.get(found.user.id);
+  const factor = await c.var.repositories.mfa.get(user.id);
   const enrolled = factor?.confirmedAt != null;
   if (enrolled || realm.requireMfa) {
-    return beginSecondStep(c, { realm, client, session, token, user: found.user, enrolled, record });
+    return beginSecondStep(c, { realm, client, session, token, user, enrolled, record });
   }
 
-  return finishSignIn(c, { realm, client, session, token, user: found.user, record }, false);
+  return finishSignIn(c, { realm, client, session, token, user, record }, false);
 });
 
 export type Recorder = (
@@ -699,7 +717,7 @@ oauthRoutes.post("/realms/:realm/oauth/mfa", async (c) => {
   const reserveAttempt = async (): Promise<number | Response> => {
     const attempt = await c.var.repositories.sessions.reserveMfaAttempt(token, MFA_MAX_FAILURES);
     if (attempt === null) return endAttempt("too_many_codes");
-    if (!(await c.var.repositories.users.reserveAttempt(user.id, MAX_FAILED_ATTEMPTS, LOCK_SECONDS)))
+    if (!(await c.var.repositories.users.reserveAttempt(user.id, ACCOUNT_LOCKOUT.maxAttempts, ACCOUNT_LOCKOUT.seconds)))
       return endAttempt("account_locked");
     return attempt;
   };
