@@ -19,6 +19,8 @@ import { SessionsPage } from "@/features/sessions/SessionsPage";
 import { RolesPage } from "@/features/roles/RolesPage";
 import { ServiceAccountsPage } from "@/features/service-accounts/ServiceAccountsPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
+import { UpdateNotice } from "@/features/updates/UpdateNotice";
+import { useVersion } from "@/features/updates/useVersion";
 import { UsersPage } from "@/features/users/UsersPage";
 import { searchUsers, type User } from "@/features/users/useUsers";
 import { Dialog } from "@/components/Dialog";
@@ -51,6 +53,7 @@ export function App() {
   const realm = realms?.find((item) => item.id === selectedRealm) ?? realms?.[0] ?? null;
   const [signedIn, setSignedIn] = useState(true);
   const admin = useAdmin();
+  const version = useVersion();
   const { summary: clientSummary, refresh: refreshClientSummary } = useClientSummary(realm?.id);
 
   useEffect(() => {
@@ -246,6 +249,7 @@ export function App() {
             </div>
           </header>
           <div className="page-wrap">
+            {signedIn && <UpdateNotice version={version} />}
             {!signedIn ? (
               <SignedOutPage onSignIn={() => void startSignIn()} />
             ) : realm === null ? (
@@ -291,6 +295,7 @@ export function App() {
                 <span className={`footer-status-dot ${healthTone}`} aria-hidden="true" />
                 <span>API status: {status}</span>
               </span>
+              {version && <span>Version {version.version}</span>}
               {realm && (
                 <span>
                   Realm <strong>{realm.id}</strong>

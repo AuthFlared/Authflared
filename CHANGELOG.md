@@ -5,6 +5,8 @@ project will follow [Semantic Versioning](https://semver.org/) from its first ta
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-22
+
 First public preview. Authflared is pre-release and has not had an independent security review.
 
 ### Security
@@ -33,6 +35,8 @@ First public preview. Authflared is pre-release and has not had an independent s
 
 ### Added
 
+- Updates: versioned releases, `npm run update` to bring a copy up to the newest one while keeping its settings, and a notice in
+  the console when there is a newer release, which stays until installed if it fixes a security problem. `GET /api/version`.
 - First-run setup in the browser: while there is no administrator, `npm run deploy` (and the Deploy to Cloudflare button) prints
   a one-time link for creating one, and the console says where to find it instead of "Unknown application". Migration
   `0022_setup_links.sql`.

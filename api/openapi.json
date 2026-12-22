@@ -181,6 +181,46 @@
           "error"
         ]
       },
+      "Version": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "example": "0.1.0",
+            "description": "The version this server is running."
+          },
+          "latest": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "0.1.1",
+            "description": "The newest release. Null when the check is turned off or could not be made."
+          },
+          "updateAvailable": {
+            "type": "boolean"
+          },
+          "securityUpdate": {
+            "type": "boolean",
+            "description": "Whether a release after the running version, not necessarily the newest, fixed a security problem."
+          },
+          "releaseUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri",
+            "description": "What changed in the newest release."
+          }
+        },
+        "required": [
+          "version",
+          "latest",
+          "updateAvailable",
+          "securityUpdate",
+          "releaseUrl"
+        ]
+      },
       "RealmList": {
         "type": "object",
         "properties": {
@@ -2187,6 +2227,37 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/version": {
+      "get": {
+        "operationId": "getVersion",
+        "tags": [
+          "System"
+        ],
+        "summary": "Get the running version and whether there is a newer one",
+        "responses": {
+          "200": {
+            "description": "The version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Version"
                 }
               }
             }

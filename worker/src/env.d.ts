@@ -3,4 +3,6 @@
 interface Env {
   /** At least 32 characters of randomness. Encrypts the realms' private signing keys at rest. */
   SIGNING_KEY_SECRET?: string;
+  /** "off" stops the console from asking GitHub whether there is a newer release. Optional, so it is not in wrangler.jsonc. */
+  UPDATE_CHECK?: string;
 }
