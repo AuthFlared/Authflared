@@ -8,7 +8,7 @@
 
   **A lightweight, serverless Identity Provider built on Cloudflare Workers.**
 
-  [Website](https://authflared.github.io/Authflared/)
+  [Website](https://authflared.github.io)
 
   OAuth 2.0 · OpenID Connect (OIDC) · Single Sign-On (SSO)
 
@@ -53,12 +53,13 @@ Then follow the two steps above. `npm run deploy` applies new database migration
 
 Authflared is a **preview**: pre-release, and without an independent security review. Read [SECURITY.md](SECURITY.md) before protecting anything important with it.
 
-**Not built yet:**
+### Roadmap
 
-- Scopes and audiences for your own APIs (such as `orders:read`). Services can check roles and permissions instead.
-- Limited administrator roles, and requiring a second factor for administrators. Every user of the `master` realm is a full administrator.
-- Changing `SIGNING_KEY_SECRET` after the first deploy.
-- Passkeys and SAML.
+- **Main secret rotation:** change `SIGNING_KEY_SECRET` after the first deploy. Until then, keep the one you set.
+- **Scopes and audiences for your own APIs**, such as `orders:read`. Until then, services can check roles and permissions.
+- **Administrator roles**, and requiring a second factor for administrators. Until then, every user of the `master` realm is a full administrator.
+- **Passkeys** and **SAML**.
+- **An independent security review.**
 
 ## Develop
 
