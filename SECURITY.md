@@ -10,10 +10,7 @@ Authflared is pre-release (`0.x`) and has **not had an independent security revi
 
 **Please do not open a public issue, pull request, or discussion for a security problem.**
 
-Report it privately in one of these ways:
-
-1. **GitHub private vulnerability reporting** (preferred): use the **Security** tab of the repository, then **Report a vulnerability**.
-2. **Email:** TODO-SECURITY-CONTACT (replace with a monitored address before publishing).
+Report it through GitHub's private vulnerability reporting: open the **Security** tab of the repository, then **Report a vulnerability**, or go straight to the [report form](https://github.com/Authflared/Authflared/security/advisories/new). Only the maintainers can see it.
 
 Please include:
 
@@ -76,6 +73,10 @@ These are documented rather than hidden:
 - Password hashing uses PBKDF2-HMAC-SHA256 at the 100,000-iteration limit Cloudflare Workers allows, which is below current OWASP guidance. Account lockout (five failures, 15 minutes) and a per-IP limit on password sign-in compensate, and a stronger option is planned.
 - In a realm that requires MFA, people enroll their authenticator at their first sign-in, so someone who knows only the
   password could enroll first. See the README's MFA operating notes.
+
+- `SIGNING_KEY_SECRET` cannot be changed without losing what it encrypts: signing keys, authenticator secrets and identity provider
+  secrets.
+- Every user of the `master` realm is a full administrator, and administrators cannot be required to use a second factor.
 
 ## Hardening your deployment
 

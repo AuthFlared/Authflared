@@ -45,7 +45,14 @@ npx wrangler secret put SIGNING_KEY_SECRET           # at least 32 characters of
 
 Then follow the three steps above.
 
-Authflared is pre-release and has not had an independent security review. Read [SECURITY.md](SECURITY.md) before protecting anything important with it.
+Authflared is a **preview**: pre-release, and without an independent security review. Read [SECURITY.md](SECURITY.md) before protecting anything important with it.
+
+**Not built yet:**
+
+- Scopes and audiences for your own APIs (such as `orders:read`). Services can check roles and permissions instead.
+- Limited administrator roles, and requiring a second factor for administrators. Every user of the `master` realm is a full administrator.
+- Changing `SIGNING_KEY_SECRET` after the first deploy.
+- Passkeys and SAML.
 
 ## Develop
 
