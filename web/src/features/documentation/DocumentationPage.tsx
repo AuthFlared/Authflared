@@ -25,7 +25,7 @@ export function DocumentationPage({ goTo }: { goTo: (page: Page) => void }) {
           </div>
           <pre>
             <code>
-              {"GET /.well-known/openid-configuration\nHost: auth.acme.co\n\n"}
+              {"GET /realms/{realm}/.well-known/openid-configuration\nHost: auth.acme.co\n\n"}
               <span>
                 → issuer · authorization_endpoint
                 <br />→ token_endpoint · jwks_uri

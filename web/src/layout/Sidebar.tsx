@@ -4,7 +4,6 @@ import {
   ChevronsRight,
   Code2,
   ExternalLink,
-  KeyRound,
   LayoutDashboard,
   Link2,
   MonitorSmartphone,
@@ -12,7 +11,6 @@ import {
   Settings2,
   ShieldCheck,
   Users,
-  Webhook,
   type LucideIcon,
 } from "lucide-react";
 import { IconButton } from "@/components/ui";
@@ -26,8 +24,6 @@ export type Page =
   | "Roles"
   | "Sessions"
   | "Identity providers"
-  | "Webhooks"
-  | "API keys"
   | "Settings"
   | "Documentation";
 
@@ -61,11 +57,7 @@ const sections: NavSection[] = [
   {
     label: "Developers",
     description: "Integrate and automate",
-    items: [
-      { page: "Webhooks", icon: Webhook },
-      { page: "API keys", icon: KeyRound },
-      { page: "Documentation", icon: Code2, external: true },
-    ],
+    items: [{ page: "Documentation", icon: Code2, external: true }],
   },
   { label: "Manage", description: "Realm configuration and branding", items: [{ page: "Settings", icon: Settings2 }] },
 ];

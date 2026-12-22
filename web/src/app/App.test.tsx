@@ -305,8 +305,6 @@ it("shows a described section header and a page for each new sidebar section", a
     ["Roles", "Roles"],
     ["Sessions", "Sessions"],
     ["Identity providers", "Identity providers"],
-    ["Webhooks", "Webhooks"],
-    ["API keys", "API keys"],
   ]) {
     fireEvent.click(nav.getByRole("button", { name: label }));
     expect(screen.getByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
@@ -365,48 +363,6 @@ it("adds a Google provider and shows the redirect URI to register with it", asyn
   expect(fake.providers[0]).toMatchObject({ alias: "google", issuer: "https://accounts.google.com" });
   fireEvent.click(dialog.getByRole("button", { name: "Done" }));
   expect(await screen.findByRole("button", { name: "Delete Google" })).toBeInTheDocument();
-});
-
-it("requires events for a webhook and shows its signing secret once", async () => {
-  stubApi();
-  await renderApp();
-  fireEvent.click(
-    within(screen.getByRole("navigation", { name: "Main navigation" })).getByRole("button", { name: "Webhooks" }),
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Add endpoint" }));
-  const dialog = within(screen.getByRole("dialog", { name: "Add endpoint" }));
-  fireEvent.change(dialog.getByLabelText("Endpoint URL"), { target: { value: "http://example.com/hook" } });
-  fireEvent.click(dialog.getByRole("button", { name: "Add endpoint" }));
-  expect(dialog.getByText(/Enter an https:\/\/ URL/)).toBeInTheDocument();
-  expect(dialog.getByText("Choose at least one event.")).toBeInTheDocument();
-  fireEvent.change(dialog.getByLabelText("Endpoint URL"), { target: { value: "https://example.com/hook" } });
-  fireEvent.click(dialog.getByLabelText("user.created"));
-  fireEvent.click(dialog.getByRole("button", { name: "Add endpoint" }));
-  expect(dialog.getByText("Signing secret")).toBeInTheDocument();
-  expect(dialog.getByText(/^whsec_/)).toBeInTheDocument();
-});
-
-it("creates an API key with scopes and an IP allowlist, then shows the key once", async () => {
-  stubApi();
-  await renderApp();
-  fireEvent.click(
-    within(screen.getByRole("navigation", { name: "Main navigation" })).getByRole("button", { name: "API keys" }),
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Create key" }));
-  const dialog = within(screen.getByRole("dialog", { name: "Create key" }));
-  fireEvent.change(dialog.getByLabelText("Key name"), { target: { value: "Staging deploy" } });
-  fireEvent.change(dialog.getByLabelText("IP allowlist"), { target: { value: "not-an-ip" } });
-  fireEvent.click(dialog.getByRole("button", { name: "Add" }));
-  expect(dialog.getByText(/Enter an IPv4 address/)).toBeInTheDocument();
-  fireEvent.change(dialog.getByLabelText("IP allowlist"), { target: { value: "203.0.113.0/24" } });
-  fireEvent.click(dialog.getByRole("button", { name: "Add" }));
-  fireEvent.click(dialog.getByRole("button", { name: "Create key" }));
-  expect(dialog.getByText("Choose at least one scope.")).toBeInTheDocument();
-  fireEvent.click(dialog.getByLabelText("Read events"));
-  fireEvent.click(dialog.getByRole("button", { name: "Create key" }));
-  expect(dialog.getByText(/^af_live_/)).toBeInTheDocument();
-  fireEvent.click(dialog.getByRole("button", { name: "Done" }));
-  expect(screen.getByRole("row", { name: /Staging deploy.*1 scope/ })).toBeInTheDocument();
 });
 
 it("loads realms from the API into the switcher", async () => {
@@ -468,21 +424,13 @@ it("saves realm settings with a PATCH and reports the result", async () => {
   const save = screen.getByRole("button", { name: "Save changes" });
   expect(save).toBeDisabled();
   expect(screen.getByRole("switch", { name: "Require multi-factor authentication" })).toBeChecked();
-  fireEvent.click(screen.getByRole("switch", { name: "Allow self-service registration" }));
   fireEvent.change(screen.getByLabelText("Session idle timeout"), { target: { value: "3600" } });
-  fireEvent.change(screen.getByLabelText("Email provider"), { target: { value: "ses" } });
-  fireEvent.change(screen.getByLabelText("AWS region"), { target: { value: "eu-west-1" } });
-  fireEvent.change(screen.getByLabelText("From address"), { target: { value: "noreply@acme.co" } });
   fireEvent.click(save);
   expect(await screen.findByText("Settings saved")).toBeInTheDocument();
   expect(fake.calls.find((call) => call.method === "PATCH")?.body).toEqual({
     requireMfa: true,
-    allowRegistration: true,
     sessionIdleTimeout: 3600,
     accessTokenTtl: 900,
-    emailProvider: "ses",
-    emailFrom: "noreply@acme.co",
-    emailSettings: { region: "eu-west-1" },
   });
   expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
 });

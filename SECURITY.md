@@ -74,7 +74,8 @@ Until the first stable release, only the latest commit on the default branch rec
 These are documented rather than hidden:
 
 - Password hashing uses PBKDF2-HMAC-SHA256 at the 100,000-iteration limit Cloudflare Workers allows, which is below current OWASP guidance. Account lockout (five failures, 15 minutes) compensates, and a stronger option is planned.
-- Realms that require MFA refuse all sign-ins until MFA enrollment is implemented.
+- In a realm that requires MFA, people enroll their authenticator at their first sign-in, so someone who knows only the
+  password could enroll first. See the README's MFA operating notes.
 
 ## Hardening your deployment
 

@@ -6,7 +6,7 @@ import { BrandingDesigner } from "@/features/branding/BrandingDesigner";
 import { designErrors, merged, toSaved, type ClientBranding, type Design } from "@/features/branding/design";
 import { LoginPreview } from "@/features/branding/LoginPreview";
 import { realmAuthorizeUrl, slugify, useRealm } from "@/features/realms/realm";
-import { isHttpsUrl } from "@/features/resources/resourceTypes";
+import { isHttpsUrl } from "@/lib/url";
 import type { ApiResult } from "@/api/result";
 import type { Client, ClientWithSecret, CreateClientInput, UpdateClientInput } from "./useClients";
 

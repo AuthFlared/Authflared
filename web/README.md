@@ -36,13 +36,15 @@ web/
     │   ├── users/        Realm users: page, forms, data hooks
     │   ├── audit-log/    Audit log page and data hooks
     │   ├── realms/       Realm context, switcher, branding, lifecycle, create form, data hooks
+    │   ├── roles/        Roles: page, members, permissions, data hooks
+    │   ├── sessions/     Live sign-in sessions
+    │   ├── identity-providers/ Sign in with Google, Microsoft or any OpenID Connect provider
     │   ├── settings/     Realm settings page
-    │   ├── documentation/ In-app getting-started page
-    │   └── resources/    Pages for areas that are not built yet (roles, sessions, webhooks, ...)
+    │   └── documentation/ In-app getting-started page
     ├── components/       Shared UI with no product knowledge: ui.tsx primitives, Dialog, ConfirmDialog
     ├── layout/           Sidebar and profile menu
     ├── hooks/            Generic hooks (useDebounced, useDismiss)
-    ├── lib/              Pure helpers (format.ts)
+    ├── lib/              Pure helpers (format.ts, url.ts)
     ├── api/              client.ts (openapi-fetch), result.ts, schema.d.ts (generated)
     ├── styles/           Global CSS; index.css lists the files in cascade order
     └── test/             Test setup and the fake API used by component tests

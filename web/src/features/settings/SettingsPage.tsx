@@ -1,17 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Fingerprint, LockKeyhole, ShieldCheck } from "lucide-react";
 import type { ApiResult } from "@/api/result";
-import {
-  Button,
-  DetailRow,
-  FormField,
-  PageHeading,
-  SelectField,
-  SettingRow,
-  SettingsCard,
-  StatusPill,
-  Switch,
-} from "@/components/ui";
+import { Button, DetailRow, PageHeading, SelectField, SettingRow, SettingsCard, Switch } from "@/components/ui";
 import { RealmBrandingCard } from "@/features/realms/RealmBrandingCard";
 import { RealmLifecycleCard } from "@/features/realms/RealmLifecycleCard";
 import { realmAuthorizeUrl, realmIssuer, useRealm, type Realm } from "@/features/realms/realm";
@@ -19,41 +9,11 @@ import type { UpdateRealmInput } from "@/features/realms/useRealms";
 
 const settingsSections = [
   { id: "security", label: "Security" },
-  { id: "registration", label: "User registration" },
   { id: "sessions", label: "Sessions" },
   { id: "branding", label: "Realm branding" },
-  { id: "email", label: "Email delivery" },
   { id: "realm-info", label: "Realm details" },
   { id: "lifecycle", label: "Danger zone" },
 ];
-
-type EmailProvider = UpdateRealmInput["emailProvider"] & string;
-type EmailField = { label: string; hint: string; key?: string; from?: boolean; secret?: boolean };
-
-const EMAIL_LABELS: Record<EmailProvider, string> = {
-  none: "Disabled",
-  resend: "Resend",
-  ses: "AWS SES",
-  smtp: "SMTP",
-};
-const EMAIL_FIELDS: Record<EmailProvider, EmailField[]> = {
-  resend: [
-    { label: "Resend API key", hint: "Stored as a Worker secret, never in the realm.", secret: true },
-    { label: "From address", hint: "e.g. Authflared <noreply@acme.co>", from: true },
-  ],
-  ses: [
-    { label: "AWS region", hint: "e.g. us-east-1", key: "region" },
-    { label: "From address", hint: "Must be a verified SES identity.", from: true },
-    { label: "Access key ID", hint: "Stored as a Worker secret, never in the realm.", secret: true },
-  ],
-  smtp: [
-    { label: "SMTP host", hint: "e.g. mail.acme.co", key: "host" },
-    { label: "Port", hint: "587 with STARTTLS recommended.", key: "port" },
-    { label: "Username", hint: "SMTP auth username.", key: "username" },
-    { label: "From address", hint: "e.g. noreply@acme.co", from: true },
-  ],
-  none: [],
-};
 
 const IDLE_OPTIONS = [1800, 3600, 14400, 28800];
 const TOKEN_OPTIONS = [300, 900, 1800, 3600];
@@ -70,9 +30,6 @@ const lifetimeOptions = (presets: number[], current: number) =>
       {describeSeconds(seconds)}
     </option>
   ));
-const stringRecord = (value: Record<string, unknown>) =>
-  Object.fromEntries(Object.entries(value).map(([key, item]) => [key, String(item ?? "")]));
-
 type SettingsPageProps = {
   onUpdateRealm: (patch: UpdateRealmInput) => Promise<ApiResult<Realm>>;
   onDeleteRealm: () => Promise<ApiResult<null>>;
@@ -89,13 +46,8 @@ export function SettingsPage({ onUpdateRealm, onDeleteRealm }: SettingsPageProps
     setActiveSection(id);
   };
   const [mfa, setMfa] = useState(data.requireMfa);
-  const [registration, setRegistration] = useState(data.allowRegistration);
   const [idleTimeout, setIdleTimeout] = useState(String(data.sessionIdleTimeout));
   const [tokenLifetime, setTokenLifetime] = useState(String(data.accessTokenTtl));
-  const [emailProvider, setEmailProvider] = useState<EmailProvider>(data.emailProvider);
-  const [emailFrom, setEmailFrom] = useState(data.emailFrom ?? "");
-  const [emailSettings, setEmailSettings] = useState(() => stringRecord(data.emailSettings));
-  const [emailSent, setEmailSent] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
@@ -109,7 +61,6 @@ export function SettingsPage({ onUpdateRealm, onDeleteRealm }: SettingsPageProps
       setter(value);
       markDirty();
     };
-  const configured = emailProvider !== "none";
 
   // Highlight the section at the top of the viewport. The last section can never reach the top
   // of a short page, so at the bottom of a scrollable page the last section wins.
@@ -141,17 +92,10 @@ export function SettingsPage({ onUpdateRealm, onDeleteRealm }: SettingsPageProps
 
   const save = async () => {
     setSaving(true);
-    const keys = EMAIL_FIELDS[emailProvider].flatMap((field) => (field.key ? [field.key] : []));
     const result = await onUpdateRealm({
       requireMfa: mfa,
-      allowRegistration: registration,
       sessionIdleTimeout: Number(idleTimeout),
       accessTokenTtl: Number(tokenLifetime),
-      emailProvider,
-      emailFrom: configured ? emailFrom.trim() || null : null,
-      emailSettings: Object.fromEntries(
-        keys.flatMap((key) => (emailSettings[key]?.trim() ? [[key, emailSettings[key].trim()]] : [])),
-      ),
     });
     setSaving(false);
     if (result.ok) {
@@ -162,7 +106,7 @@ export function SettingsPage({ onUpdateRealm, onDeleteRealm }: SettingsPageProps
 
   return (
     <>
-      <PageHeading title="Realm settings" description="Configure sign-in requirements, sessions, and outbound email." />
+      <PageHeading title="Realm settings" description="Configure sign-in requirements, sessions, and branding." />
       <div className="settings-layout">
         <nav className="settings-nav" aria-label="Settings sections">
           {settingsSections.map(({ id, label }) => (
@@ -188,18 +132,6 @@ export function SettingsPage({ onUpdateRealm, onDeleteRealm }: SettingsPageProps
               title="Require multi-factor authentication"
               description="Ask users for a second factor at each sign-in."
               control={<Switch label="Require multi-factor authentication" checked={mfa} onChange={change(setMfa)} />}
-            />
-            <SettingRow
-              id="registration"
-              title="Allow self-service registration"
-              description="Let users create an account in this realm."
-              control={
-                <Switch
-                  label="Allow self-service registration"
-                  checked={registration}
-                  onChange={change(setRegistration)}
-                />
-              }
             />
           </SettingsCard>
           <SettingsCard
@@ -236,77 +168,6 @@ export function SettingsPage({ onUpdateRealm, onDeleteRealm }: SettingsPageProps
             />
           </SettingsCard>
           <RealmBrandingCard key={realm.id} realm={realm} onSave={onUpdateRealm} />
-          <SettingsCard
-            id="email"
-            title="Email delivery"
-            description="Provider used for invitations, OTP codes, and password resets."
-            icon={null}
-            action={
-              <StatusPill tone={configured ? "success" : "muted"}>{configured ? "Configured" : "Disabled"}</StatusPill>
-            }
-          >
-            <SettingRow
-              title="Email provider"
-              description="Resend and AWS SES are first-class; SMTP covers any other relay."
-              control={
-                <SelectField
-                  label="Email provider"
-                  value={emailProvider}
-                  onChange={(event) => {
-                    setEmailProvider(event.target.value as EmailProvider);
-                    setEmailSent(false);
-                    markDirty();
-                  }}
-                >
-                  {(Object.keys(EMAIL_LABELS) as EmailProvider[]).map((provider) => (
-                    <option key={provider} value={provider}>
-                      {EMAIL_LABELS[provider]}
-                    </option>
-                  ))}
-                </SelectField>
-              }
-            />
-            {EMAIL_FIELDS[emailProvider].map((field) =>
-              field.secret ? (
-                <FormField
-                  key={`${emailProvider}-${field.label}`}
-                  label={field.label}
-                  hint={field.hint}
-                  secret
-                  onChange={markDirty}
-                />
-              ) : (
-                <FormField
-                  key={`${emailProvider}-${field.label}`}
-                  label={field.label}
-                  hint={field.hint}
-                  value={field.from ? emailFrom : (emailSettings[field.key!] ?? "")}
-                  onChange={(event) => {
-                    if (field.from) setEmailFrom(event.target.value);
-                    else setEmailSettings((current) => ({ ...current, [field.key!]: event.target.value }));
-                    markDirty();
-                  }}
-                />
-              ),
-            )}
-            {configured && (
-              <SettingRow
-                title="Send a test message"
-                description={
-                  <span role="status" aria-live="polite">
-                    {emailSent
-                      ? `Test message queued via ${EMAIL_LABELS[emailProvider]}.`
-                      : "Verify deliverability before saving."}
-                  </span>
-                }
-                control={
-                  <Button variant="secondary" onClick={() => setEmailSent(true)}>
-                    Send test email
-                  </Button>
-                }
-              />
-            )}
-          </SettingsCard>
           <SettingsCard
             id="realm-info"
             title="Realm details"

@@ -277,6 +277,9 @@
   border-top: 1px solid #ececec;
 }
 @media (max-width: 720px) {
+  .brand .brand-name {
+    display: none;
+  }
   .nav-description {
     display: none;
   }

@@ -1,9 +1,13 @@
 <div align="center">
-  <img src="https://github.com/user-attachments/assets/812b9441-cce9-4897-a89c-853600b57c2b" alt="Authflared" width="280" />
+  <img src="web/public/assets/authflared-mark.png" alt="" width="140" />
+
+  <h1>Authflared</h1>
 
   **A lightweight, serverless Identity Provider built on Cloudflare Workers.**
 
   OAuth 2.0 · OpenID Connect (OIDC) · Single Sign-On (SSO)
+
+  <img src="docs/images/console.png" alt="The admin console: a realm's users, events and clients" width="820" />
 </div>
 
 ---
@@ -28,7 +32,18 @@ After the first deploy, once:
 
 Put the Worker on the custom domain you will use **before** you register any client: tokens carry the address they were issued from as their issuer, and applications validate against it.
 
-Deploying by hand instead: run `npx wrangler d1 create authflared`, paste the id it prints into the `d1_databases` entry of `wrangler.jsonc`, set the secret with `npx wrangler secret put SIGNING_KEY_SECRET`, then `npm run deploy` and the two steps above.
+Deploying by hand instead:
+
+```sh
+npm install
+npx wrangler d1 create authflared                    # paste the id it prints into d1_databases in wrangler.jsonc
+npx wrangler r2 bucket create authflared-audit-archive
+npx wrangler r2 bucket create authflared-branding
+npm run deploy
+npx wrangler secret put SIGNING_KEY_SECRET           # at least 32 characters of randomness
+```
+
+Then follow the three steps above.
 
 Authflared is pre-release and has not had an independent security review. Read [SECURITY.md](SECURITY.md) before protecting anything important with it.
 
@@ -40,6 +55,8 @@ npm run types      # generate the Worker's types (once per checkout)
 npm run dev        # Worker on :8787 and the admin console with hot reload on :5173
 npm test           # worker and console tests
 ```
+
+The local console opens at `http://localhost:5173`: sign in as `admin@example.com` with the password `AuthFlared-dev-1` (development seed data only).
 
 Requires Node 24 (`.nvmrc`). See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and
 [worker/README.md](worker/README.md) and [web/README.md](web/README.md) for how each half is laid out.
@@ -66,7 +83,7 @@ A Worker test also fails if `api/openapi.json` no longer matches what the Worker
 
 ### Realms
 
-Realms are the first resource, stored in Cloudflare D1 (`migrations/`). Create, read, update, and delete them over the API:
+A realm is a tenant with its own users, clients, keys and settings, stored in Cloudflare D1 (`migrations/`). Create, read, update, and delete them over the API:
 
 | Method and path | What |
 | --- | --- |
@@ -251,7 +268,7 @@ withdrawn are all inactive at once.
 - Public clients are refused (`401 invalid_client`), because the answer includes the person's email.
 - The audit log records a refused caller (`introspect`, failure), never the token.
 
-Not built yet: key rotation and password reset.
+Not built yet: signing key rotation.
 
 ## Sign in with an email code
 
@@ -323,12 +340,12 @@ curl -X PUT   $BASE/api/realms/acme/clients/$CLIENT/roles -d '{"roleIds":["'$ROL
 - Taking a role away stops new sign-ins, tokens and refreshes. An access token already issued stays valid until it expires.
 - A role cannot be deleted while an application requires it (409 `role_in_use`), because that would quietly open the
   application to everyone. Change the application's roles first. Role names cannot be renamed, for the same reason.
-- Not built yet: SAML service providers (needs the SAML support to be merged first), groups of roles, and console screens.
+- Not built yet: SAML service providers and groups of roles.
 
 ### The `roles` claim
 
 Every access token carries a `roles` claim: the names of the roles the caller holds, so a receiving service can look up
-what they grant (for example in the role-permission-mapper). It is read when the token is issued, so a role taken away
+what they grant. It is read when the token is issued, so a role taken away
 disappears at the next token or refresh. A token already issued keeps its claim until it expires.
 
 - A person's token carries the roles that person holds (an empty list if none).
@@ -346,7 +363,7 @@ Deleting a role removes it from every service client that held it, which only ev
 A role can grant permissions: plain strings a service defines and checks, such as
 `com.example.inspections.read-inspections:all` (lowercase letters, numbers and `. _ : * / -`, up to 128
 characters, at most 200 per role). Authflared stores them and never interprets them. A trailing `.*` or `:*` is a prefix
-wildcard (`com.example.inspections.*`), and `*` alone grants everything; the platform libs apply these rules.
+wildcard (`com.example.inspections.*`), and `*` alone grants everything; the service that checks a permission applies these rules.
 
 ```sh
 curl -X PUT $BASE/api/realms/acme/roles/$ROLE/permissions -d '{"permissions":["com.example.inspections.read-inspections:all"]}'
@@ -446,11 +463,11 @@ state/audit/{realmId}.json                       the last archived day (the only
 
 ## Admin access
 
-Authflared protects its own admin API and console with itself. The reserved `master` realm holds the administrators: every **active user in `master` is a full administrator** (there are no roles yet). The realm cannot be deleted, disabled, or set to require MFA, and its last active administrator cannot be deleted or disabled, so you cannot lock yourself out from the API.
+Authflared protects its own admin API and console with itself. The reserved `master` realm holds the administrators: every **active user in `master` is a full administrator** (roles do not limit administrators). The realm cannot be deleted, disabled, or set to require MFA, and its last active administrator cannot be deleted or disabled, so you cannot lock yourself out from the API.
 
 - **The console** signs in through the normal hosted sign-in (authorization code with PKCE, public client `admin-console` in `master`). The access token stays in memory; the refresh token is kept in `sessionStorage`, so a reload keeps you signed in and closing the tab does not. "Sign out" revokes the sign-in on the server (see [Logging out](#logging-out)) and forgets the tokens on that device, and the API refuses that session's access token from then on.
 - **The API**: every `/api/*` route needs `Authorization: Bearer <access token>`, except `GET /api/health`, `/api/openapi.json` and `/api/docs`. The token must be signed by a `master` key (RS256 only), be an `at+jwt` for the `admin-console` client, come from this server's `master` issuer, be unexpired, carry the `sid` of a sign-in that has not been logged out, and name a user who is still `active` in `master`, so disabling an administrator or signing out locks them out on the next request. Every failure is the same `401`. `GET /api/me` returns the signed-in administrator.
-- **Multi-factor authentication is not built yet**, so administrators sign in with a password only (the five-failure lockout applies). Use long, unique passwords.
+- **Multi-factor authentication** cannot be made mandatory for `master`, and there is no self-service page to enroll outside sign-in, so administrators sign in with a password only (the five-failure lockout applies). Use long, unique passwords.
 
 ### Creating the first administrator
 
@@ -506,7 +523,7 @@ SVG is refused. Replaced photos are not deleted from the bucket.
 
 A second step at sign-in, with an authenticator app (RFC 6238: SHA-1, 6 digits, 30-second steps) and single-use recovery codes.
 
-**When it applies.** A person is asked for a code if they have a confirmed authenticator, or if their realm has `requireMfa` on and they have none yet (then they enroll right after the password). With `requireMfa` off, people who never enrolled sign in with the password alone, as before. No production realm required MFA when this shipped, so deploying it changes nothing until a realm turns it on.
+**When it applies.** A person is asked for a code if they have a confirmed authenticator, or if their realm has `requireMfa` on and they have none yet (then they enroll right after the password). With `requireMfa` off, people who never enrolled sign in with the password alone, as before.
 
 **Flow.** `POST .../oauth/login` verifies the password; if a second factor applies it does **not** issue the authorization code, remembers on the server who is waiting, and shows the code (or enrollment) page. `POST .../oauth/mfa` takes the user only from that server-side session, never from the form. Only a valid code (or recovery code) issues the code for the application. The password step alone no longer resets the lockout counter.
 
@@ -521,7 +538,7 @@ A second step at sign-in, with an authenticator app (RFC 6238: SHA-1, 6 digits, 
 | Admin reset | `POST /api/realms/{realm}/users/{id}/reset-mfa` removes the authenticator and the recovery codes (audited as `user.reset_mfa`) |
 | Audit | `mfa.challenge`, `mfa.enroll_start`, `mfa.enroll`, `mfa.verify` (failures carry a reason), `mfa.recovery_used`, `mfa.locked`; never a code or a secret |
 
-**Not in this version.** A QR code on the enrollment page (it shows the setup key and an `otpauth://` link that opens the app on the same phone; a QR encoder needs a new dependency), an `amr` claim in ID tokens, passkeys and email codes, and a self-service page to enroll or regenerate recovery codes outside sign-in.
+**Not in this version.** An `amr` claim in ID tokens, passkeys, email codes as a second factor, and a self-service page to enroll or regenerate recovery codes outside sign-in.
 
 ### Operating notes and open decisions (MFA)
 

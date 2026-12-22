@@ -7,6 +7,11 @@ project will follow [Semantic Versioning](https://semver.org/) from its first ta
 
 First public preview. Authflared is pre-release and has not had an independent security review.
 
+### Removed
+
+- Console screens and controls that did nothing: the Webhooks and API keys pages, and the self-service registration and email
+  provider settings. The Worker never used them. Email is set up with `MAIL_FROM` (see the README's Password reset section).
+
 ### Added
 
 - `POST /realms/{realm}/permissions/resolve` also takes `{ "user": "<sub>" }`: that active person's current roles and their

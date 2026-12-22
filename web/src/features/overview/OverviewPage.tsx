@@ -1,16 +1,5 @@
 import type { ReactNode } from "react";
-import {
-  Activity,
-  ArrowDownRight,
-  ArrowRight,
-  ArrowUpRight,
-  LockKeyhole,
-  Plus,
-  Settings2,
-  ShieldCheck,
-  Users,
-  X,
-} from "lucide-react";
+import { Activity, ArrowRight, LockKeyhole, Plus, Settings2, ShieldCheck, Users, X } from "lucide-react";
 import type { Page } from "@/app/routes";
 import {
   Button,
@@ -85,9 +74,7 @@ export function OverviewPage({ status, goTo }: { status: string; goTo: (page: Pa
         <MetricCard
           label="Realm users"
           value={userSummary ? formatCount(userSummary.total) : "—"}
-          trend="12.8%"
-          up
-          period="this month"
+          period="in this realm"
           icon={<Users size={17} />}
         />
         <MetricCard
@@ -177,16 +164,12 @@ function MetricCard({
   label,
   value,
   unit,
-  trend,
-  up,
   period,
   icon,
 }: {
   label: string;
   value: string;
   unit?: string;
-  trend?: string;
-  up?: boolean;
   period: string;
   icon: ReactNode;
 }) {
@@ -203,11 +186,6 @@ function MetricCard({
         {unit && <span className="metric-unit">{unit}</span>}
       </div>
       <div className="metric-foot">
-        {trend && (
-          <span className="trend positive">
-            {up ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />} {trend}
-          </span>
-        )}
         <span>{period}</span>
       </div>
     </article>

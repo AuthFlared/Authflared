@@ -6,8 +6,6 @@ export type Page =
   | "Roles"
   | "Sessions"
   | "Identity providers"
-  | "Webhooks"
-  | "API keys"
   | "Settings"
   | "Documentation";
 
@@ -20,8 +18,6 @@ export const pagePaths: Record<Page, string> = {
   Roles: "/roles",
   Sessions: "/sessions",
   "Identity providers": "/identity-providers",
-  Webhooks: "/webhooks",
-  "API keys": "/api-keys",
   Documentation: "/documentation",
 };
 

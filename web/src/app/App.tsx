@@ -13,7 +13,6 @@ import { CreateRealmForm } from "@/features/realms/CreateRealmForm";
 import { RealmSwitcher } from "@/features/realms/RealmSwitcher";
 import { RealmContext, type Realm } from "@/features/realms/realm";
 import { useRealms, type UpdateRealmInput } from "@/features/realms/useRealms";
-import { ApiKeysPage, WebhooksPage } from "@/features/resources/resources";
 import { IdentityProvidersPage } from "@/features/identity-providers/IdentityProvidersPage";
 import { SessionsPage } from "@/features/sessions/SessionsPage";
 import { RolesPage } from "@/features/roles/RolesPage";
@@ -270,8 +269,6 @@ export function App() {
                 {active === "Roles" && <RolesPage onNotice={setNotice} />}
                 {active === "Sessions" && <SessionsPage onNotice={setNotice} />}
                 {active === "Identity providers" && <IdentityProvidersPage onNotice={setNotice} />}
-                {active === "Webhooks" && <WebhooksPage onNotice={setNotice} />}
-                {active === "API keys" && <ApiKeysPage onNotice={setNotice} />}
                 {active === "Documentation" && <DocumentationPage goTo={goTo} />}
               </>
             )}
