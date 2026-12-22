@@ -8,6 +8,8 @@
 
   **A lightweight, serverless Identity Provider built on Cloudflare Workers.**
 
+  [Website](https://authflared.github.io/Authflared/)
+
   OAuth 2.0 · OpenID Connect (OIDC) · Single Sign-On (SSO)
 
   <img src="docs/images/console.png" alt="The admin console: a realm's users, events and clients" width="820" />
