@@ -14,7 +14,7 @@ import { renderPage } from "../views/respond";
 import { noAccess, realmDisabledPage, showLoginPage, stop } from "../sign-in/pages";
 
 // Where an application sends people to sign in.
-//   GET /realms/{realm}/oauth/authorize   validates the client's request, then shows the sign-in page (or, with a live single
+//   GET|POST /realms/{realm}/oauth/authorize   validates the client's request, then shows the sign-in page (or, with a live single
 //                                         sign-on session, goes straight back with a code)
 // The form posts to oauth-login.ts, oauth-email.ts or a provider (oauth-idp.ts). Exchanging the code is oauth-token.ts.
 
@@ -70,6 +70,18 @@ async function reusableSession(
   }
   return { user: found.user, authTime: session.authTime };
 }
+
+/**
+ * OpenID Connect Core 3.1.2.1 requires POST too. It continues as the same request by GET, because browsers leave the single
+ * sign-on cookie (SameSite=Lax) out of a form post from another site, and would then ask everyone to sign in again.
+ */
+oauthAuthorizeRoutes.post("/realms/:realm/oauth/authorize", async (c) => {
+  const query = new URLSearchParams();
+  for (const [name, value] of Object.entries(await c.req.parseBody()))
+    if (typeof value === "string") query.set(name, value);
+  c.header("Cache-Control", "no-store");
+  return c.redirect(`${new URL(c.req.url).pathname}?${query}`, 303);
+});
 
 oauthAuthorizeRoutes.get("/realms/:realm/oauth/authorize", async (c) => {
   const realm = c.var.realm;
@@ -129,6 +141,13 @@ oauthAuthorizeRoutes.get("/realms/:realm/oauth/authorize", async (c) => {
 
   // 2. From here the redirect target is trusted, so problems with the request itself go back to the client.
   const state = query.state?.slice(0, 2048);
+  // A request object may change any other parameter, so carrying on without it would answer a different question.
+  for (const name of ["request", "request_uri"] as const)
+    if (query[name] !== undefined)
+      return refuse(
+        `${name}_not_supported`,
+        redirectError(c, redirectUri, `${name}_not_supported`, `The ${name} parameter is not supported.`, state),
+      );
   if (query.response_type !== "code")
     return refuse(
       "unsupported_response_type",

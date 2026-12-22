@@ -314,6 +314,32 @@ describe("POST /oauth/token: authorization_code", () => {
       await grantError(await token(env, body, { authorization: basic("web-app", secret) }));
     });
 
+    it("a code that was already redeemed, and ends the sign-in it started", async () => {
+      const { env, secret } = await setup();
+      const { code, verifier } = await getCode(env);
+      const authorization = basic("web-app", secret);
+      const body = { grant_type: "authorization_code", code, redirect_uri: REDIRECT, code_verifier: verifier! };
+      const first = await json(await token(env, body, { authorization }));
+      const userinfo = async () =>
+        (
+          await app.request(
+            `${ORIGIN}/realms/acme/oauth/userinfo`,
+            { headers: { authorization: `Bearer ${first.access_token}` } },
+            env,
+          )
+        ).status;
+      expect(await userinfo()).toBe(200);
+
+      // Another client holding the code cannot end this one's sign-in.
+      await token(env, { ...body, client_id: "cli-app" });
+      expect(await userinfo()).toBe(200);
+
+      expect((await token(env, body, { authorization })).status).toBe(400);
+      expect(await userinfo()).toBe(401);
+      const refresh = { grant_type: "refresh_token", refresh_token: first.refresh_token };
+      expect((await token(env, refresh, { authorization })).status).toBe(400);
+    });
+
     it("a code that never existed", async () => {
       const { env, secret } = await setup();
       await grantError(

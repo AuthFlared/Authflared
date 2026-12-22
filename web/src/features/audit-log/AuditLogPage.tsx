@@ -41,8 +41,24 @@ const EVENT_LABELS: Record<string, string> = {
   "client.update": "Client updated",
   "client.delete": "Client deleted",
   "client.rotate_secret": "Client secret rotated",
+  "client.set_roles": "Required roles changed",
+  "client.set_service_roles": "Service account roles changed",
+  "client.set_service_scopes": "Service access changed",
+  "role.set_permissions": "Role permissions changed",
+  "user.role_assign": "Role given to user",
+  "user.role_remove": "Role taken from user",
+  "domain.create": "Email domain added",
+  "domain.delete": "Email domain removed",
+  "session.revoke": "Session ended by administrator",
   "signing_key.rotate": "Signing key rotated",
   "signing_key.replace": "Signing keys replaced",
+};
+/** The same events, for a client that is a service account. */
+const SERVICE_ACCOUNT_LABELS: Record<string, string> = {
+  "client.create": "Service account created",
+  "client.update": "Service account updated",
+  "client.delete": "Service account deleted",
+  "client.rotate_secret": "Service account secret rotated",
 };
 const REASON_LABELS: Record<string, string> = {
   wrong_password: "Wrong password",
@@ -84,7 +100,8 @@ const REASON_LABELS: Record<string, string> = {
   realm_exists: "Already exists",
 };
 const words = (text: string) => text.replace(/[._]/g, " ").replace(/^./, (letter) => letter.toUpperCase());
-export const eventLabel = (type: string) => EVENT_LABELS[type] ?? words(type);
+export const eventLabel = ({ type, details }: Pick<AuditEvent, "type" | "details">) =>
+  (details.service === true ? SERVICE_ACCOUNT_LABELS[type] : undefined) ?? EVENT_LABELS[type] ?? words(type);
 export const reasonLabel = (reason: string) => REASON_LABELS[reason] ?? words(reason);
 
 /** Who did it: the person (or administrator), or for a failed attempt the email that was tried. */
@@ -92,7 +109,7 @@ export const who = (event: AuditEvent) => event.actorEmail || (event.actorId ? "
 /** What it was done to or with: the client for sign-ins and tokens, the thing changed for admin actions. */
 const subject = (event: AuditEvent) =>
   event.category === "admin" && event.targetLabel
-    ? `${event.targetType ?? "item"}: ${event.targetLabel}`
+    ? `${event.details.service === true ? "service account" : (event.targetType ?? "item").replace("_", " ")}: ${event.targetLabel}`
     : (event.clientId ?? "—");
 const shortAgent = (agent: string | null) => (agent && agent.length > 44 ? `${agent.slice(0, 44)}…` : agent);
 
@@ -217,7 +234,7 @@ export function AuditLogPage({ initialQuery }: { initialQuery: string }) {
                           )}
                         </span>
                         <span>
-                          {eventLabel(event.type)}
+                          {eventLabel(event)}
                           {event.reason && <small className="cell-sub">{reasonLabel(event.reason)}</small>}
                         </span>
                       </span>

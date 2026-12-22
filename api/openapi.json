@@ -2112,6 +2112,12 @@
               "type": "string"
             }
           },
+          "request_parameter_supported": {
+            "type": "boolean"
+          },
+          "request_uri_parameter_supported": {
+            "type": "boolean"
+          },
           "scopes_supported": {
             "type": "array",
             "items": {
@@ -2141,6 +2147,8 @@
           "id_token_signing_alg_values_supported",
           "token_endpoint_auth_methods_supported",
           "code_challenge_methods_supported",
+          "request_parameter_supported",
+          "request_uri_parameter_supported",
           "scopes_supported",
           "claims_supported"
         ]

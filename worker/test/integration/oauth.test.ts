@@ -301,6 +301,33 @@ describe("GET /oauth/authorize", () => {
     });
   });
 
+  it("accepts the request by POST, and continues it as the same request by GET", async () => {
+    const { env } = await setup();
+    const url = new URL(await authorizeUrl({ login_hint: "mia@acme.co" }));
+    const res = await app.request(
+      `${url.origin}${url.pathname}`,
+      { method: "POST", body: url.searchParams, headers: { origin: "https://app.acme.co" } },
+      env,
+    );
+    expect(res.status).toBe(303);
+    const next = new URL(res.headers.get("location")!, ORIGIN);
+    expect(next.pathname).toBe(url.pathname);
+    expect(Object.fromEntries(next.searchParams)).toEqual(Object.fromEntries(url.searchParams));
+    expect((await authorize(env, next.toString())).status).toBe(200);
+  });
+
+  it("refuses request objects by name instead of ignoring them, but never before the redirect address is proven", async () => {
+    const { env } = await setup();
+    for (const name of ["request", "request_uri"]) {
+      const { res } = await open(env, { [name]: "https://app.acme.co/request.jwt" });
+      expect(res.status).toBe(302);
+      expect(location(res).searchParams.get("error")).toBe(`${name}_not_supported`);
+      expect(location(res).searchParams.get("state")).toBe("xyz");
+      const wrong = await open(env, { [name]: "x", redirect_uri: "https://evil.example/callback" });
+      expect(wrong.res.status).toBe(400);
+    }
+  });
+
   it("lets a plain OAuth 2.0 client omit the openid scope, and omit PKCE when it does not require it", async () => {
     const { env } = await setup({ client: { protocol: "oauth2", requirePkce: false } });
     const res = await authorize(

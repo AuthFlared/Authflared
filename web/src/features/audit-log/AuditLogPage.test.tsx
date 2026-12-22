@@ -38,6 +38,21 @@ afterEach(() => {
   window.history.replaceState({}, "", "/");
 });
 
+it("calls a service account a service account, and any other client a client", async () => {
+  const created = { type: "client.create", category: "admin" as const, clientId: null, targetType: "client" };
+  stubApi({
+    events: [
+      fakeEvent({ ...created, targetLabel: "deploy-bot", details: { service: true } }),
+      fakeEvent({ ...created, targetLabel: "customer-portal" }),
+    ],
+  });
+  await openAuditLog();
+  const rows = (await screen.findAllByRole("row")).slice(1);
+  expect(within(rows[0]).getByText("Service account created")).toBeInTheDocument();
+  expect(within(rows[0]).getByText("service account: deploy-bot")).toBeInTheDocument();
+  expect(within(rows[1]).getByText("Client registered")).toBeInTheDocument();
+});
+
 it("lists events with what happened, who, the client or target, the IP address and country, and the outcome", async () => {
   stubApi();
   await openAuditLog();

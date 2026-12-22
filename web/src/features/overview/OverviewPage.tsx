@@ -114,7 +114,7 @@ export function OverviewPage({ status, goTo }: { status: string; goTo: (page: Pa
                       <LockKeyhole size={15} />
                     )
                   }
-                  title={eventLabel(event.type)}
+                  title={eventLabel(event)}
                   detail={[who(event), event.reason && reasonLabel(event.reason)].filter(Boolean).join(" · ")}
                   time={relativeTime(event.occurredAt)}
                 />

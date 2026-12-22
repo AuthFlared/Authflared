@@ -30,6 +30,8 @@ export const wellKnownRoutes = createApp().openapi(getOpenIdConfigurationRoute, 
       id_token_signing_alg_values_supported: ["RS256"],
       token_endpoint_auth_methods_supported: ["client_secret_basic", "client_secret_post", "none"],
       code_challenge_methods_supported: ["S256"],
+      request_parameter_supported: false,
+      request_uri_parameter_supported: false, // left out, it would mean true
       scopes_supported: ["openid", "profile", "email", "offline_access"],
       claims_supported: ["sub", "iss", "aud", "exp", "iat", "nonce", "auth_time", "email", "email_verified", "name"],
     },
