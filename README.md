@@ -160,7 +160,7 @@ OAuth 2.0 and OpenID Connect applications. Like users, every client belongs to e
 
 - A **confidential** client gets a secret (`afs_…`). It is returned only when it is created or rotated; the database stores just its SHA-256 hash and the last four characters. A **public** client has no secret and must use PKCE.
 - The `client_id`, protocol, and type are fixed when the client is created. The `client_id` is unique within a realm, so two realms can each have a `web-app`.
-- Redirect URIs must be `https://` (or `http://` for `localhost`), exact, and without wildcards or fragments. The authorization code grant needs at least one, refresh tokens need the authorization code grant, and public clients cannot use client credentials. Violations return `422` with the field in `issues`.
+- Redirect URIs must be `https://`, `http://` for `localhost`, or, for a public client, a [mobile app link](#mobile-apps-app-links) such as `com.example.app:/callback` (one slash, not `://`). They must match exactly, with no wildcards or fragments. The authorization code grant needs at least one, refresh tokens need the authorization code grant, and public clients cannot use client credentials. Violations return `422` with the field in `issues`.
 
 ### Discovery
 
