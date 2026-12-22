@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the running version and whether there is a newer one */
+        get: operations["getVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/realms": {
         parameters: {
             query?: never;
@@ -810,6 +827,26 @@ export interface components {
                 }[];
             };
         };
+        Version: {
+            /**
+             * @description The version this server is running.
+             * @example 0.1.0
+             */
+            version: string;
+            /**
+             * @description The newest release. Null when the check is turned off or could not be made.
+             * @example 0.1.1
+             */
+            latest: string | null;
+            updateAvailable: boolean;
+            /** @description Whether a release after the running version, not necessarily the newest, fixed a security problem. */
+            securityUpdate: boolean;
+            /**
+             * Format: uri
+             * @description What changed in the newest release.
+             */
+            releaseUrl: string | null;
+        };
         RealmList: {
             realms: components["schemas"]["Realm"][];
             /** @description Matches before limit and offset. */
@@ -1528,6 +1565,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["User"];
+                };
+            };
+            /** @description The access token is missing, invalid, or expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Version"];
                 };
             };
             /** @description The access token is missing, invalid, or expired. */

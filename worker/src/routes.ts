@@ -28,6 +28,7 @@ import { sessionRoutes } from "./routes/sessions";
 import { setupRoutes } from "./routes/setup";
 import { signingKeyRoutes } from "./routes/signing-keys";
 import { userRoutes } from "./routes/users";
+import { versionRoutes } from "./routes/version";
 import { wellKnownRoutes } from "./routes/well-known";
 
 /**
@@ -93,6 +94,7 @@ export function registerRoutes(app: OpenAPIHono<AppEnv>) {
 
   app.route(HEALTH_PATH, healthRoutes);
   app.route("/api/me", meRoutes);
+  app.route("/api/version", versionRoutes);
   app.route("/api/realms", realmRoutes);
   app.route("/", userRoutes);
   app.route("/", clientRoutes);

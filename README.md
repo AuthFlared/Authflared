@@ -53,6 +53,31 @@ Then follow the two steps above. `npm run deploy` applies new database migration
 
 Authflared is a **preview**: pre-release, and without an independent security review. Read [SECURITY.md](SECURITY.md) before protecting anything important with it.
 
+### Updating
+
+Your copy does not change by itself. The admin console tells you when there is a newer release, and keeps telling you if one fixes a security problem. To hear about it by email too, choose **Watch**, **Custom**, **Releases** and **Security alerts** on this repository.
+
+In a checkout of your copy:
+
+```sh
+npm run update     # applies the newest release as one commit, and keeps your settings
+npm install
+git push           # Cloudflare builds and deploys it, including database migrations
+```
+
+If you do not deploy from Git, run `npm run deploy` instead of `git push`. Where the release and your own changes touch the same lines, the command stops, lists the files and leaves the choice to you. `npm run update -- 0.2.0` picks a particular release.
+
+A copy made before 0.1.0 has no `npm run update` yet. Bring it to 0.1.0 once by hand. This replaces every file of Authflared except your settings, including any you changed:
+
+```sh
+git fetch https://github.com/Authflared/Authflared.git v0.1.0
+git checkout FETCH_HEAD -- . ':!wrangler.jsonc' ':!.github'
+npm install
+git commit -am "Update Authflared to 0.1.0" && git push
+```
+
+The console finds out by reading one public file from this repository's newest release. The request says nothing about your deployment. To turn it off, add `"UPDATE_CHECK": "off"` to `vars` in `wrangler.jsonc`.
+
 ### Roadmap
 
 - **Main secret rotation:** change `SIGNING_KEY_SECRET` after the first deploy. Until then, keep the one you set.

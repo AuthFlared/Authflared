@@ -31,6 +31,10 @@ You don't need a polished write-up. A clear reproduction is enough.
 
 We will keep you updated, credit you in the advisory if you want that, and will not take legal action against good-faith research that follows this policy.
 
+## How fixes reach you
+
+Fixes are made for the newest release only. A security fix is published as a release together with a GitHub security advisory, and the admin console of every older deployment then shows **Security update available**. See [Updating](README.md#updating).
+
 ## Scope
 
 In scope:

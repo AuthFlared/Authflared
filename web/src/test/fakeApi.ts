@@ -239,6 +239,14 @@ export function createFakeApi(
     if (upload && method === "POST")
       return Response.json({ url: `/realms/${upload[1]}/branding/${"a".repeat(64)}.png` }, { status: 201 });
     if (url.pathname === "/api/health") return Response.json({ status: "ok", environment: "test" });
+    if (url.pathname === "/api/version")
+      return Response.json({
+        version: "0.1.0",
+        latest: "0.1.0",
+        updateAvailable: false,
+        securityUpdate: false,
+        releaseUrl: "https://github.com/Authflared/Authflared/releases/tag/v0.1.0",
+      });
     if (url.pathname === "/api/me") return Response.json(fakeUser("master-realm", "jordan@acme.co", "Jordan Davis"));
     if (url.pathname.startsWith("/api/realms") && failRealms === "network") throw new TypeError("Failed to fetch");
     if (url.pathname.startsWith("/api/realms") && failRealms === "http")
