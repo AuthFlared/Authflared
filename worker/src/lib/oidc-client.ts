@@ -3,6 +3,7 @@
 // and anything unexpected is a refusal: a sign-in that cannot be proven is not a sign-in.
 import { isAcceptableEndpoint } from "../domain/identity-provider-rules";
 import { verifyJwt, type PublicJwk } from "./jwt";
+import { readLimited } from "./read-limited";
 import { base64UrlToBytes, bytesToBase64Url, sha256Hex, timingSafeEqual } from "./secret";
 
 /** Why a sign-in through a provider failed. The `code` goes to the audit log; the person sees one generic page. */
@@ -31,16 +32,16 @@ const encoder = new TextEncoder();
 /** One outbound request: no redirects followed, a time limit, and a size limit, since the address came from an administrator. */
 async function call(url: string, init: RequestInit = {}): Promise<{ status: number; body: unknown }> {
   let response: Response;
+  let bytes: Uint8Array | null;
   try {
     response = await fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS) });
+    bytes = await readLimited(response, MAX_BODY_BYTES); // the time limit covers the body too
   } catch {
     throw new OidcError("provider_unreachable", `Could not reach ${new URL(url).host}.`);
   }
-  const text = await response.text();
-  if (text.length > MAX_BODY_BYTES)
-    throw new OidcError("provider_response_too_large", "The provider's answer was too large.");
+  if (!bytes) throw new OidcError("provider_response_too_large", "The provider's answer was too large.");
   try {
-    return { status: response.status, body: JSON.parse(text) as unknown };
+    return { status: response.status, body: JSON.parse(new TextDecoder().decode(bytes)) as unknown };
   } catch {
     return { status: response.status, body: null };
   }

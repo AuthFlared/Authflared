@@ -15,6 +15,11 @@ First public preview. Authflared is pre-release and has not had an independent s
   replacement token could be stored just after the sign-in was revoked and keep working.
 - Wrong emailed sign-in codes count towards the account lockout, so starting new sign-ins gives no extra guesses.
 - Password sign-in is rate limited per client IP (`LOGIN_LIMITER` in `wrangler.jsonc`, 30 a minute).
+- The admin console is served with a strict Content-Security-Policy and can no longer be framed by another site.
+- The API reference at `/api/docs` runs its CDN script only if the content matches a pinned hash, under a
+  Content-Security-Policy.
+- Disabling a person revokes their refresh tokens, so enabling them again does not revive old sign-ins.
+- Answers from identity providers are cut off at the size limit while reading, and the time limit covers the whole answer.
 
 ### Removed
 

@@ -683,6 +683,9 @@ describe("POST /oauth/token: refresh_token", () => {
     const t = await json(await exchange(again.env, again.secret));
     await api(again.env, `/api/realms/acme/users/${again.userId}`, { method: "PATCH", body: { status: "disabled" } });
     expect((await json(await refresh(again.env, again.secret, t.refresh_token))).error).toBe("invalid_grant");
+    // Enabling them again does not bring the old sign-in back: they sign in afresh.
+    await api(again.env, `/api/realms/acme/users/${again.userId}`, { method: "PATCH", body: { status: "active" } });
+    expect((await json(await refresh(again.env, again.secret, t.refresh_token))).error).toBe("invalid_grant");
   });
 
   it("is not issued to a client that has no refresh_token grant", async () => {

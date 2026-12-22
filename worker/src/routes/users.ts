@@ -61,9 +61,11 @@ export const userRoutes = createApp()
       return c.json(lastAdmin(), 409);
     try {
       const user = await c.var.repositories.users.update(id, patch);
-      // A user who is no longer active must not be signed back in by a session they already hold.
-      if (user && patch.status !== undefined && patch.status !== "active")
+      // A user who is no longer active must not be signed back in by anything they already hold, now or if enabled again.
+      if (user && patch.status !== undefined && patch.status !== "active") {
         await c.var.repositories.ssoSessions.deleteForUser(id);
+        await c.var.repositories.refreshTokens.revokeAllForUser(id);
+      }
       return user ? c.json(user, 200) : c.json(userNotFound(id), 404);
     } catch (error) {
       if (error instanceof UserExistsError) return c.json(exists(error.message), 409);

@@ -210,7 +210,8 @@ sends the person to `/oauth/authorize` gets an authorization code straight away,
   token carries `auth_time`, the moment the person actually signed in (not when the session was reused).
 - **It is not reused** if the user is no longer active or is locked, if `login_hint` names someone else, or if a second factor
   is now required that the session never went through (the realm began to require one, or the user enrolled one). Disabling a
-  user, resetting their second factor, or setting their password ends their sessions.
+  user, resetting their second factor, or setting their password ends their sessions. Disabling a user or setting their
+  password also revokes their refresh tokens.
 - **Every interactive sign-in replaces the session**, so a session id planted before sign-in can never become the signed-in one.
 - **The audit log** records a skipped sign-in as a `login` success with the reason `sso`.
 

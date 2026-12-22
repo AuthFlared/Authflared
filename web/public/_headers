@@ -1,0 +1,7 @@
+# Security headers for the admin console (Cloudflare applies this file to static assets only; the Worker sets its own headers
+# on hosted sign-in pages, see worker/src/views/layout.ts). Images may come from any https host because realms can link a logo.
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: same-origin

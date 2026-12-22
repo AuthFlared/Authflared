@@ -35,7 +35,6 @@
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "^0.23.0",
     "@hono/zod-openapi": "^1.6.4",
-    "@scalar/hono-api-reference": "^0.12.34",
     "hono": "^4.13.27",
     "lint-staged": "^17.7.1",
     "prettier": "^3.10.3",

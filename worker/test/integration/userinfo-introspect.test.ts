@@ -210,17 +210,19 @@ describe("GET|POST /oauth/userinfo", () => {
 
   it("stops working when the sign-in is logged out, when the user is disabled, and in another realm", async () => {
     const { env, secret, userId } = await setup();
-    const { access_token, refresh_token } = await signIn(env, secret);
+    const { access_token } = await signIn(env, secret);
     expect((await userinfo(env, access_token, { realm: "other" })).status).toBe(401);
     expect((await userinfo(env, access_token)).status).toBe(200);
 
     await api(env, `/api/realms/acme/users/${userId}`, { method: "PATCH", body: { status: "disabled" } });
     expect((await userinfo(env, access_token)).status).toBe(401);
     await api(env, `/api/realms/acme/users/${userId}`, { method: "PATCH", body: { status: "active" } });
-    expect((await userinfo(env, access_token)).status).toBe(200);
+    expect((await userinfo(env, access_token)).status).toBe(401); // the old sign-in ended with the account
 
-    expect((await revoke(env, secret, refresh_token)).status).toBe(200);
-    expect((await userinfo(env, access_token)).status).toBe(401);
+    const fresh = await signIn(env, secret);
+    expect((await userinfo(env, fresh.access_token)).status).toBe(200);
+    expect((await revoke(env, secret, fresh.refresh_token)).status).toBe(200);
+    expect((await userinfo(env, fresh.access_token)).status).toBe(401);
   });
 
   it("stops working when the client is disabled", async () => {

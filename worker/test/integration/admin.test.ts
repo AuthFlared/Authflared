@@ -97,6 +97,19 @@ describe("admin API authentication", () => {
       expect((await get(env, path)).status, path).toBe(200);
   });
 
+  it("runs only the pinned script on the docs page, which shares an origin with sign-in sessions", async () => {
+    const res = await get(testEnv(), "/api/docs");
+    const csp = res.headers.get("content-security-policy") ?? "";
+    const nonce = /script-src 'nonce-([^']+)'(;|$)/.exec(csp)?.[1]; // a nonce and nothing else: no host, no 'unsafe-inline'
+    expect(nonce).toBeTruthy();
+    expect(csp).toContain("frame-ancestors 'none'");
+    const scripts = [...(await res.text()).matchAll(/<script([^>]*)>/g)].map(([, attributes]) => attributes);
+    expect(scripts).toHaveLength(2);
+    for (const attributes of scripts) expect(attributes).toContain(`nonce="${nonce}"`);
+    for (const attributes of scripts.filter((attributes) => attributes!.includes("src=")))
+      expect(attributes).toMatch(/integrity="sha384-[A-Za-z0-9+/]{64}"/);
+  });
+
   it("keeps the OAuth pages open, since that is how an administrator signs in", async () => {
     const env = testEnv();
     expect((await get(env, `${ORIGIN}/realms/master/.well-known/openid-configuration`)).status).toBe(200);
