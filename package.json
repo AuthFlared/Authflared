@@ -12,7 +12,7 @@
     "dev": "node scripts/dev.mjs",
     "dev:web": "npm run dev -w web",
     "build:web": "npm run build -w web",
-    "deploy": "npm run build:web && wrangler deploy",
+    "deploy": "npm run build:web && npm run db:migrate:remote && wrangler deploy",
     "typecheck": "tsc -p worker && npm run typecheck -w web",
     "type-check": "npm run types && npm run typecheck",
     "types": "wrangler types --path worker/worker-configuration.d.ts",
@@ -25,8 +25,9 @@
     "api:client": "npx --yes openapi-typescript@7.13.0 api/openapi.json -o web/src/api/schema.d.ts",
     "api": "npm run api:spec && npm run api:client",
     "api:check": "npm run api && git diff --exit-code -- api web/src/api",
-    "db:migrate": "wrangler d1 migrations apply authflared --local",
-    "db:seed": "wrangler d1 execute authflared --local --file db/seed.dev.sql",
+    "db:migrate": "wrangler d1 migrations apply DB --local",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
+    "db:seed": "wrangler d1 execute DB --local --file db/seed.dev.sql",
     "db:reset": "rm -rf .wrangler/state/v3/d1 && npm run db:migrate && npm run db:seed",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -55,6 +56,16 @@
   "dependencies": {
     "drizzle-orm": "^0.45.4",
     "uqr": "0.1.3"
+  },
+  "cloudflare": {
+    "bindings": {
+      "SIGNING_KEY_SECRET": {
+        "description": "At least 32 random characters, for example from `openssl rand -base64 32`. Encrypts the signing keys: keep a copy, and do not change it later."
+      },
+      "MAIL_FROM": {
+        "description": "Optional. The sender of password reset and sign-in code emails, on a domain onboarded to Cloudflare Email Service. Leave empty to hide email features."
+      }
+    }
   },
   "simple-git-hooks": {
     "pre-commit": "npx lint-staged && npm run type-check",

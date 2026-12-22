@@ -83,7 +83,7 @@ const dir = mkdtempSync(join(tmpdir(), "authflared-"));
 const file = join(dir, "bootstrap.sql");
 try {
   writeFileSync(file, sql, { mode: 0o600 });
-  const result = spawnSync("npx", ["wrangler", "d1", "execute", "authflared", target, "--file", file], {
+  const result = spawnSync("npx", ["wrangler", "d1", "execute", "DB", target, "--file", file], {
     stdio: "inherit",
   });
   if (result.status !== 0) fail("wrangler failed; nothing was changed.");

@@ -22,13 +22,12 @@ Because it runs on serverless edge infrastructure, Authflared delivers scalable,
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Authflared/Authflared)
 
-The button copies this repository into your GitHub account and deploys it to your Cloudflare account: it creates the D1 database declared in `wrangler.jsonc`, builds the admin console, and deploys the Worker. Cloudflare will ask for the one secret in `.dev.vars.example`, `SIGNING_KEY_SECRET` (at least 32 characters of randomness; it encrypts every realm's private signing key, so keep it and do not change it later).
+The button copies this repository into your GitHub account and deploys it to your Cloudflare account: it creates the D1 database and the two R2 buckets declared in `wrangler.jsonc`, builds the admin console, creates the database tables, and deploys the Worker. R2 has to be enabled on the Cloudflare account first (**R2** in the dashboard). Cloudflare will ask for the one secret in `.dev.vars.example`, `SIGNING_KEY_SECRET` (at least 32 characters of randomness; it encrypts every realm's private signing key, so keep it and do not change it later).
 
-After the first deploy, once:
+After the first deploy, once, from a checkout of your copy (`npm install`, then `npx wrangler login`):
 
-1. **Create the database tables.** From a checkout of your copy: `npx wrangler d1 migrations apply authflared --remote`
-2. **Create the first administrator**, using the address your Worker is served at (see [Creating the first administrator](#creating-the-first-administrator)): `ORIGIN=https://<your-worker-address> ADMIN_EMAIL=you@example.com node scripts/bootstrap-admin.mjs --remote`
-3. **Sign in** at `https://<your-worker-address>/admin`.
+1. **Create the first administrator**, using the address your Worker is served at (see [Creating the first administrator](#creating-the-first-administrator)): `ORIGIN=https://<your-worker-address> ADMIN_EMAIL=you@example.com node scripts/bootstrap-admin.mjs --remote`
+2. **Sign in** at `https://<your-worker-address>/admin`.
 
 Put the Worker on the custom domain you will use **before** you register any client: tokens carry the address they were issued from as their issuer, and applications validate against it.
 
@@ -43,7 +42,7 @@ npm run deploy
 npx wrangler secret put SIGNING_KEY_SECRET           # at least 32 characters of randomness
 ```
 
-Then follow the three steps above.
+Then follow the two steps above. `npm run deploy` applies new database migrations before it deploys, here and on every upgrade.
 
 Authflared is a **preview**: pre-release, and without an independent security review. Read [SECURITY.md](SECURITY.md) before protecting anything important with it.
 
@@ -579,7 +578,7 @@ A second step at sign-in, with an authenticator app (RFC 6238: SHA-1, 6 digits, 
 
 - **Enrolling at first sign-in is trust-on-first-use.** On a realm with `requireMfa`, someone who has only a user's *password* can enroll their own authenticator before the real user does. It is audited (`mfa.enroll_start`, `mfa.enroll`), but it is inherent in the flow. Decide before any realm turns `requireMfa` on: enroll people through an invitation, or notify them when an authenticator is added.
 - **Resetting MFA does not end live sessions.** `reset-mfa` is right for a lost device; for a *compromised* factor also revoke the user's sessions and refresh tokens.
-- **Break-glass for the last administrator** (master realm, lost device, no recovery codes, no other admin): delete the rows with `wrangler d1 execute authflared --remote --command "DELETE FROM mfa_factors WHERE user_id = '<id>'; DELETE FROM mfa_recovery_codes WHERE user_id = '<id>'; UPDATE users SET mfa_enrolled = 0 WHERE id = '<id>'"`. Keep a second administrator or saved recovery codes so this is never needed.
+- **Break-glass for the last administrator** (master realm, lost device, no recovery codes, no other admin): delete the rows with `wrangler d1 execute DB --remote --command "DELETE FROM mfa_factors WHERE user_id = '<id>'; DELETE FROM mfa_recovery_codes WHERE user_id = '<id>'; UPDATE users SET mfa_enrolled = 0 WHERE id = '<id>'"`. Keep a second administrator or saved recovery codes so this is never needed.
 - **A code from the next 30-second step is accepted** (clock drift) and counts as used, so the code the app shows a moment later may be refused once; the next one works.
 - **Rotating `SIGNING_KEY_SECRET`** makes stored authenticator secrets unreadable; reset MFA for affected users afterwards.
 
