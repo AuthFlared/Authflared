@@ -12,7 +12,7 @@
 
   OAuth 2.0 · OpenID Connect (OIDC) · Single Sign-On (SSO)
 
-  <img src="docs/images/console.png" alt="The admin console: a realm's users, events and clients" width="820" />
+  <img src="docs/images/demo.gif" alt="Demo: signing in to the admin console, registering an app, requiring MFA, and reading the audit log" width="820" />
 </div>
 
 ---
