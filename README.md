@@ -24,10 +24,12 @@ Because it runs on serverless edge infrastructure, Authflared delivers scalable,
 
 The button copies this repository into your GitHub account and deploys it to your Cloudflare account: it creates the D1 database and the two R2 buckets declared in `wrangler.jsonc`, builds the admin console, creates the database tables, and deploys the Worker. R2 has to be enabled on the Cloudflare account first (**R2** in the dashboard). Cloudflare will ask for the one secret in `.dev.vars.example`, `SIGNING_KEY_SECRET` (at least 32 characters of randomness; it encrypts every realm's private signing key, so keep it and do not change it later).
 
-After the first deploy, once, from a checkout of your copy (`npm install`, then `npx wrangler login`):
+After the first deploy, once:
 
-1. **Create the first administrator**, using the address your Worker is served at (see [Creating the first administrator](#creating-the-first-administrator)): `ORIGIN=https://<your-worker-address> ADMIN_EMAIL=you@example.com node scripts/bootstrap-admin.mjs --remote`
+1. **Open the setup link.** It is printed at the end of the deployment log: in the Cloudflare dashboard, open your Worker, then its latest build. Choose your email and password there; that account is the first administrator.
 2. **Sign in** at `https://<your-worker-address>/admin`.
+
+The link works once, for 24 hours. Every deployment prints a new one until an administrator exists.
 
 Put the Worker on the custom domain you will use **before** you register any client: tokens carry the address they were issued from as their issuer, and applications validate against it.
 
@@ -505,7 +507,13 @@ Authflared protects its own admin API and console with itself. The reserved `mas
 
 ### Creating the first administrator
 
-Migration `0006` creates the empty `master` realm. Create the first administrator and the `admin-console` client with the bootstrap script, after the migrations have been applied:
+Migration `0006` creates the empty `master` realm. While it has no users, `npm run deploy` ends by printing a **setup link**, `https://<address>/realms/master/setup/<token>`. Whoever opens it chooses an email and password (at least 12 characters) and becomes the first administrator, and the `admin-console` client is registered for that address. Until then the console shows where to find the link.
+
+- The link works once, for 24 hours, and stops working as soon as the `master` realm has any user. Only the SHA-256 of its token is stored. A new link replaces the one before it.
+- Treat the log as private until you have used it. No link is printed in GitHub Actions, because the logs of a public repository are public.
+- For a new link without deploying: `npm run setup-link -- https://auth.example.com`
+
+To script it, to reset an administrator's password, or to move the console to another address, use the bootstrap script instead:
 
 ```sh
 ORIGIN=https://auth.example.com ADMIN_EMAIL=you@example.com node scripts/bootstrap-admin.mjs --remote

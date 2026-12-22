@@ -1,12 +1,16 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
 import type { AppEnv } from "../app";
+import { ADMIN_CLIENT_ID, MASTER_REALM } from "../domain/admin";
 import { issuerOf } from "../lib/issuer";
 import { getSsoToken } from "../lib/sso-cookie";
 import type { Realm } from "../schemas/realm";
 import type { User } from "../schemas/user";
 import { setAttemptCookie } from "../sign-in/attempt";
 import { redirectWithCode, type CodeRequest } from "../sign-in/finish";
+import { setupNeededPage } from "../views/pages";
+import { brandingOf } from "../views/realm-branding";
+import { renderPage } from "../views/respond";
 import { noAccess, realmDisabledPage, showLoginPage, stop } from "../sign-in/pages";
 
 // Where an application sends people to sign in.
@@ -85,6 +89,14 @@ oauthAuthorizeRoutes.get("/realms/:realm/oauth/authorize", async (c) => {
 
   // 1. Who is asking, and where may we send the answer? Until both are proven, errors are shown here, never redirected.
   const client = query.client_id ? await c.var.repositories.clients.findByClientId(query.client_id) : null;
+  // A fresh deployment: the console has no client yet because nobody has opened the setup link.
+  if (
+    !client &&
+    realm.name === MASTER_REALM &&
+    query.client_id === ADMIN_CLIENT_ID &&
+    (await c.var.repositories.users.summary()).total === 0
+  )
+    return renderPage(c, setupNeededPage({ origin: new URL(c.req.url).origin }), brandingOf(realm), { status: 503 });
   if (!client || client.status !== "enabled")
     return refuse(
       client ? "client_disabled" : "unknown_client",

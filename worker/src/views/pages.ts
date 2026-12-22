@@ -200,6 +200,64 @@ export function invitationDonePage(): { title: string; content: SafeHtml } {
   };
 }
 
+export type SetupPage = { action: string; minLength: number; email?: string; error?: string };
+
+/** First-run setup: whoever deployed Authflared creates their administrator account. */
+export function setupPage({ action, minLength, email = "", error }: SetupPage): { title: string; content: SafeHtml } {
+  return {
+    title: "Set up Authflared",
+    content: html`
+    <h1>Set up Authflared</h1>
+    <p class="lede">Create your administrator account.</p>
+    ${error ? html`<div class="alert" id="form-error" role="alert">${ALERT_ICON}<span>${error}</span></div>` : ""}
+    <form method="post" action="${action}">
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" value="${email}" autocomplete="username" autocapitalize="none" spellcheck="false" inputmode="email" maxlength="254" placeholder="you@company.com" required autofocus ${error ? raw('aria-describedby="form-error"') : ""} />
+      </div>
+      <div class="field">
+        <label for="password">Password (at least ${String(minLength)} characters)</label>
+        <input id="password" name="password" type="password" autocomplete="new-password" minlength="${String(minLength)}" maxlength="1024" required ${error ? raw('aria-describedby="form-error"') : ""} />
+      </div>
+      <div class="field">
+        <label for="confirm">Confirm password</label>
+        <input id="confirm" name="confirm" type="password" autocomplete="new-password" maxlength="1024" required />
+      </div>
+      <button class="button" type="submit">Create administrator</button>
+    </form>`,
+  };
+}
+
+/** Shown instead of the sign-in page while nobody has opened the setup link yet. */
+export function setupNeededPage({ origin }: { origin: string }): { title: string; content: SafeHtml; css: string } {
+  return {
+    title: "Finish setting up Authflared",
+    css: MFA_CSS,
+    content: html`
+    <h1>Finish setting up Authflared</h1>
+    <p class="lede">It is deployed, but it has no administrator yet. Your setup link is in the deployment log.</p>
+    <ol class="steps">
+      <li>In the Cloudflare dashboard, open <strong>Workers &amp; Pages</strong> and select this Worker.</li>
+      <li>Open its latest build and scroll to the end of the log.</li>
+      <li>Open the link under <strong>FINISH SETTING UP AUTHFLARED</strong> and create your administrator account.</li>
+    </ol>
+    <p class="note">The link works once, for 24 hours. For a new one, retry the build, or run this in your copy of the project:</p>
+    <p class="setup-key">npm run setup-link -- ${origin}</p>`,
+  };
+}
+
+/** Shown once the first administrator exists. */
+export function setupDonePage({ email }: { email: string }): { title: string; content: SafeHtml } {
+  return {
+    title: "Authflared is ready",
+    content: html`
+    <div class="status-icon" aria-hidden="true">${LOCK_ICON}</div>
+    <h1>Authflared is ready</h1>
+    <p class="lede">Sign in to the admin console as <strong>${email}</strong>.</p>
+    <a class="button" href="/admin">Go to the admin console</a>`,
+  };
+}
+
 export type ForgotPasswordPage = { action: string; email?: string; error?: string };
 
 /** Where someone who forgot their password asks for a reset link. */

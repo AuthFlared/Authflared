@@ -14,6 +14,7 @@ import { RealmDomainLookupRepository } from "../repositories/realm-domain-lookup
 import { RealmDomainRepository } from "../repositories/realm-domains";
 import { RealmRepository } from "../repositories/realms";
 import { RefreshTokenRepository } from "../repositories/refresh-tokens";
+import { SetupLinkRepository } from "../repositories/setup-links";
 import { SigningKeyRepository } from "../repositories/signing-keys";
 import { RoleRepository } from "../repositories/roles";
 import { SsoSessionRepository } from "../repositories/sso-sessions";
@@ -84,6 +85,7 @@ const realmScope = (notFound: NotFound) =>
       roles: new RoleRepository(c.env.DB, realm.id),
       identityProviders: new IdentityProviderRepository(c.env.DB, realm.id),
       realmDomains: new RealmDomainRepository(c.env.DB, realm.id),
+      setupLinks: new SetupLinkRepository(c.env.DB, realm.id),
     });
     c.set("record", (event) => audit(c, auditLog, event));
     await next();

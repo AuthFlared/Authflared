@@ -49,6 +49,7 @@ describe("data access boundaries", () => {
     refreshTokens: "repositories/refresh-tokens",
     invitations: "repositories/invitations",
     passwordResets: "repositories/password-resets",
+    setupLinks: "repositories/setup-links",
     emailCodes: "repositories/email-codes",
     auditEvents: "repositories/audit-events",
     mfaFactors: "repositories/mfa",

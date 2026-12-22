@@ -31,6 +31,7 @@ const EVENT_LABELS: Record<string, string> = {
   "realm.create": "Realm created",
   "realm.update": "Realm updated",
   "realm.delete": "Realm deleted",
+  "setup.complete": "First administrator created",
   "user.create": "User created",
   "user.update": "User updated",
   "user.delete": "User deleted",

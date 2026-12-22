@@ -10,6 +10,7 @@ import type { PasswordResetRepository } from "./repositories/password-resets";
 import type { MfaFactorRepository, MfaRecoveryRepository } from "./repositories/mfa";
 import type { RefreshTokenRepository } from "./repositories/refresh-tokens";
 import type { RoleRepository } from "./repositories/roles";
+import type { SetupLinkRepository } from "./repositories/setup-links";
 import type { SsoSessionRepository } from "./repositories/sso-sessions";
 import type { SigningKeyRepository } from "./repositories/signing-keys";
 import type { RealmDomainLookupRepository } from "./repositories/realm-domain-lookup";
@@ -46,6 +47,7 @@ export type Repositories = {
   roles: RoleRepository;
   identityProviders: IdentityProviderRepository;
   realmDomains: RealmDomainRepository;
+  setupLinks: SetupLinkRepository;
 };
 
 export type AppEnv = {
