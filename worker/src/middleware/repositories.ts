@@ -47,6 +47,12 @@ export const auditArchiveSources = (env: Env) => ({
   auditLogOf: (realmId: string) => new AuditEventRepository(env.DB, realmId),
 });
 
+/** What the daily key rotation needs, for the same reason. */
+export const signingKeySources = (env: Env) => ({
+  ...auditArchiveSources(env),
+  keysOf: (realmId: string) => new SigningKeyRepository(env.DB, realmId),
+});
+
 type NotFound = (c: Context<AppEnv>, name: string) => Response | Promise<Response>;
 
 /**

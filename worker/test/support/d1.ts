@@ -11,7 +11,7 @@ type Statement = {
   raw<T extends unknown[]>(): Promise<T[]>;
   run(): Promise<{ success: true; meta: { changes: number } }>;
   /** For batch(): run synchronously, inside the batch's transaction. */
-  exec(): { changes: number };
+  exec(): { results: unknown[]; changes: number };
 };
 
 /** A D1Database look-alike backed by in-memory SQLite. Covers the subset the Worker uses. */
@@ -33,13 +33,22 @@ export function createTestDb(): D1Database {
       success: true as const,
       meta: { changes: Number(sqlite.prepare(sql).run(...params).changes) },
     }),
-    exec: () => ({ changes: Number(sqlite.prepare(sql).run(...params).changes) }),
+    exec: () => {
+      const prepared = sqlite.prepare(sql);
+      // A statement with RETURNING gives its rows back from a batch too, as D1 does.
+      if (prepared.columns().length === 0) return { results: [], changes: Number(prepared.run(...params).changes) };
+      const results = prepared.all(...params);
+      return { results, changes: Number((sqlite.prepare("SELECT changes() AS n").get() as { n: number }).n) };
+    },
   });
   // D1's batch() runs its statements in one transaction: all of them take effect, or none do.
   const batch = async (statements: Statement[]) => {
     sqlite.exec("BEGIN");
     try {
-      const results = statements.map((item) => ({ success: true as const, meta: item.exec() }));
+      const results = statements.map((item) => {
+        const { results: rows, changes } = item.exec();
+        return { success: true as const, results: rows, meta: { changes } };
+      });
       sqlite.exec("COMMIT");
       return results;
     } catch (error) {

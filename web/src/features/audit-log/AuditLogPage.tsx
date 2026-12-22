@@ -40,6 +40,8 @@ const EVENT_LABELS: Record<string, string> = {
   "client.update": "Client updated",
   "client.delete": "Client deleted",
   "client.rotate_secret": "Client secret rotated",
+  "signing_key.rotate": "Signing key rotated",
+  "signing_key.replace": "Signing keys replaced",
 };
 const REASON_LABELS: Record<string, string> = {
   wrong_password: "Wrong password",

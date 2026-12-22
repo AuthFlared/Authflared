@@ -15,4 +15,5 @@ const body = (description: string) => ({ description, content: { "application/js
 export const notFoundResponse = body("The resource does not exist.");
 export const conflictResponse = body("The resource already exists.");
 export const validationResponse = body("The request body, parameters, or resulting state is invalid.");
+export const unavailableResponse = body("The server is not configured to do this.");
 export const forbiddenResponse = body("The caller is authenticated but not allowed to do this.");

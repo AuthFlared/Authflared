@@ -8,6 +8,7 @@ import {
   MAX_URL_LENGTH,
   MODES,
 } from "../domain/client-branding";
+import { MAX_ACCESS_TOKEN_TTL_SECONDS } from "../domain/signing-keys";
 import { LOGIN_METHODS } from "../domain/login-methods";
 import { PaginationQuerySchema, TotalSchema } from "./pagination";
 
@@ -71,10 +72,13 @@ const writable = {
   }),
   sessionIdleTimeout: Seconds(60, 2_592_000).openapi({ description: "Seconds." }),
   sessionMaxLifetime: Seconds(300, 7_776_000).openapi({ description: "Seconds." }),
-  accessTokenTtl: Seconds(60, 86_400).openapi({ description: "Seconds." }),
+  accessTokenTtl: Seconds(60, MAX_ACCESS_TOKEN_TTL_SECONDS).openapi({ description: "Seconds." }),
   refreshTokenTtl: Seconds(300, 31_536_000).openapi({ description: "Seconds." }),
   refreshTokenRotation: z.boolean().openapi({
     description: "Applies to confidential clients. A public client's refresh tokens always rotate.",
+  }),
+  signingKeyRotationDays: z.number().int().min(7).max(365).nullable().openapi({
+    description: "Rotate the signing key automatically after this many days. Null: only when an administrator asks.",
   }),
 };
 

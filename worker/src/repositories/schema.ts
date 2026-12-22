@@ -47,6 +47,8 @@ export const realms = sqliteTable("realms", {
   emailFrom: text("email_from"),
   emailSettings: text("email_settings", { mode: "json" }).$type<Record<string, unknown>>().notNull().default({}),
   settings: text("settings", { mode: "json" }).$type<Record<string, unknown>>().notNull().default({}),
+  // migrations/0021_signing_key_rotation.sql
+  signingKeyRotationDays: integer("signing_key_rotation_days"),
   createdAt: createdAt(),
   updatedAt: integer("updated_at").notNull().default(now),
 });
@@ -179,6 +181,9 @@ export const signingKeys = sqliteTable("signing_keys", {
   privateJwkIv: text("private_jwk_iv").notNull(),
   createdAt: createdAt(),
   retiredAt: seconds("retired_at"),
+  // migrations/0021_signing_key_rotation.sql
+  activatesAt: seconds("activates_at"),
+  removesAt: seconds("removes_at"),
 });
 
 // migrations/0005_tokens.sql

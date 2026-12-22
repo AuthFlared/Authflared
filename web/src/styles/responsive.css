@@ -153,3 +153,13 @@
     bottom: 12px;
   }
 }
+
+/* A wide control leaves no room for its description beside it on a phone, so it goes underneath. Switches stay beside. */
+@media (max-width: 560px) {
+  .setting-row:has(> .button, > .select-wrap) {
+    flex-wrap: wrap;
+  }
+  .setting-row:has(> .button, > .select-wrap) > div:first-child {
+    flex-basis: 100%;
+  }
+}

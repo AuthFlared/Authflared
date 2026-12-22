@@ -6,6 +6,7 @@ export type ApiClient = components["schemas"]["Client"];
 export type ApiAuditEvent = components["schemas"]["AuditEvent"];
 export type ApiRole = components["schemas"]["Role"];
 export type ApiProvider = components["schemas"]["IdentityProvider"];
+export type ApiSigningKey = components["schemas"]["SigningKey"];
 export type ApiSession = components["schemas"]["Session"];
 export type Call = { method: string; path: string; body?: Record<string, unknown> };
 
@@ -25,9 +26,20 @@ export const fakeRealm = (name: string, displayName: string, overrides: Partial<
   accessTokenTtl: 900,
   refreshTokenTtl: 2_592_000,
   refreshTokenRotation: true,
+  signingKeyRotationDays: null,
   createdAt: "2026-10-01T09:00:00.000Z",
   updatedAt: "2026-10-01T09:00:00.000Z",
   ...overrides,
+});
+
+let keyCount = 0;
+export const fakeSigningKey = (status: ApiSigningKey["status"]): ApiSigningKey => ({
+  id: `key-${++keyCount}`.padEnd(43, "x"),
+  status,
+  createdAt: "2026-10-01T09:00:00.000Z",
+  signsFrom: "2026-10-01T09:00:00.000Z",
+  signsUntil: null,
+  removedAt: null,
 });
 
 export const fakeUser = (
@@ -202,6 +214,7 @@ export function createFakeApi(
   const events = options.events ? [...options.events] : defaultEvents();
   const eventQueries: string[] = []; // the query string of every events list request
   const roles: ApiRole[] = options.roles ? [...options.roles] : [];
+  let signingKeys: ApiSigningKey[] = [fakeSigningKey("signing")];
   const sessions: ApiSession[] = options.sessions ? [...options.sessions] : [];
   const providers: ApiProvider[] = [];
   const userRoleIds = new Map<string, Set<string>>(); // user id -> role ids
@@ -268,6 +281,21 @@ export function createFakeApi(
       if (index === -1) return error(404, "session_not_found", `Session "${sessionId}" does not exist in this realm.`);
       sessions.splice(index, 1);
       return new Response(null, { status: 204 });
+    }
+
+    const scopedKeys = url.pathname.match(/^\/api\/realms\/[^/]+\/signing-keys(?:\/(rotate|replace))?$/);
+    if (scopedKeys) {
+      if (!scopedKeys[1]) return Response.json({ signingKeys, total: signingKeys.length });
+      if (scopedKeys[1] === "replace") {
+        signingKeys = [fakeSigningKey("signing")];
+        return Response.json(signingKeys[0], { status: 201 });
+      }
+      if (signingKeys.some((key) => key.status === "waiting"))
+        return error(409, "rotation_in_progress", "A new key is already waiting to take over.");
+      const ends = { signsUntil: "2026-10-01T10:00:00.000Z", removedAt: "2026-10-02T11:00:00.000Z" };
+      const next = fakeSigningKey("waiting");
+      signingKeys = [next, ...signingKeys.map((key) => ({ ...key, ...ends }))];
+      return Response.json(next, { status: 201 });
     }
 
     const scopedRoles = url.pathname.match(

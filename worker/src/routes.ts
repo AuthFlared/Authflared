@@ -25,6 +25,7 @@ import { discoveryRoutes, realmDomainRoutes } from "./routes/realm-domains";
 import { realmRoutes } from "./routes/realms";
 import { roleRoutes } from "./routes/roles";
 import { sessionRoutes } from "./routes/sessions";
+import { signingKeyRoutes } from "./routes/signing-keys";
 import { userRoutes } from "./routes/users";
 import { wellKnownRoutes } from "./routes/well-known";
 
@@ -55,6 +56,8 @@ export function registerRoutes(app: OpenAPIHono<AppEnv>) {
   app.use("/api/realms/:realm/domains/*", withRealmScope);
   app.use("/api/realms/:realm/sessions", withRealmScope);
   app.use("/api/realms/:realm/sessions/*", withRealmScope);
+  app.use("/api/realms/:realm/signing-keys", withRealmScope);
+  app.use("/api/realms/:realm/signing-keys/*", withRealmScope);
   app.use("/api/realms/:realm/events", withRealmScope);
   app.use("/api/realms/:realm/events/*", withRealmScope);
   app.use("/api/realms/:realm/branding/*", withRealmScope);
@@ -97,6 +100,7 @@ export function registerRoutes(app: OpenAPIHono<AppEnv>) {
   app.route("/", identityProviderRoutes);
   app.route("/", realmDomainRoutes);
   app.route("/", sessionRoutes);
+  app.route("/", signingKeyRoutes);
 
   // Browser flows (sign-in). Plain Hono routes rather than OpenAPI ones: they answer with pages and redirects, not JSON.
   app.route("/", oauthAuthorizeRoutes);

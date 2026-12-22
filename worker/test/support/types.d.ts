@@ -5,6 +5,7 @@ declare module "node:sqlite" {
     exec(sql: string): void;
     prepare(sql: string): {
       setReturnArrays(enabled: boolean): void;
+      columns(): unknown[];
       get(...params: unknown[]): unknown;
       all(...params: unknown[]): unknown[];
       run(...params: unknown[]): { changes: number | bigint };

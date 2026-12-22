@@ -15,7 +15,7 @@ import type { NewAuditEvent } from "../schemas/audit";
 
 type Action = {
   type: string;
-  target: "realm" | "user" | "client" | "role" | "identity_provider";
+  target: "realm" | "user" | "client" | "role" | "identity_provider" | "signing_key";
   realm: string | null;
   id: string | null;
   scoped: boolean;
@@ -182,6 +182,20 @@ const ROUTES: {
     target: "client",
     realmAt: 1,
     idAt: 2,
+  },
+  {
+    method: "POST",
+    pattern: new RegExp(`^/api/realms/${R}/signing-keys/rotate$`),
+    type: "signing_key.rotate",
+    target: "signing_key",
+    realmAt: 1,
+  },
+  {
+    method: "POST",
+    pattern: new RegExp(`^/api/realms/${R}/signing-keys/replace$`),
+    type: "signing_key.replace",
+    target: "signing_key",
+    realmAt: 1,
   },
 ];
 

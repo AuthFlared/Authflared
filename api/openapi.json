@@ -292,6 +292,15 @@
             "type": "boolean",
             "description": "Applies to confidential clients. A public client's refresh tokens always rotate."
           },
+          "signingKeyRotationDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 7,
+            "maximum": 365,
+            "description": "Rotate the signing key automatically after this many days. Null: only when an administrator asks."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -317,6 +326,7 @@
           "accessTokenTtl",
           "refreshTokenTtl",
           "refreshTokenRotation",
+          "signingKeyRotationDays",
           "createdAt",
           "updatedAt"
         ]
@@ -451,6 +461,15 @@
           "refreshTokenRotation": {
             "type": "boolean",
             "description": "Applies to confidential clients. A public client's refresh tokens always rotate."
+          },
+          "signingKeyRotationDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 7,
+            "maximum": 365,
+            "description": "Rotate the signing key automatically after this many days. Null: only when an administrator asks."
           }
         },
         "required": [
@@ -540,6 +559,15 @@
           "refreshTokenRotation": {
             "type": "boolean",
             "description": "Applies to confidential clients. A public client's refresh tokens always rotate."
+          },
+          "signingKeyRotationDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 7,
+            "maximum": 365,
+            "description": "Rotate the signing key automatically after this many days. Null: only when an administrator asks."
           }
         },
         "additionalProperties": false
@@ -1895,6 +1923,75 @@
           "startedAt",
           "lastSeenAt",
           "expiresAt"
+        ]
+      },
+      "SigningKeyList": {
+        "type": "object",
+        "properties": {
+          "signingKeys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SigningKey"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Matches before limit and offset."
+          }
+        },
+        "required": [
+          "signingKeys",
+          "total"
+        ]
+      },
+      "SigningKey": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The key id (`kid`) in the header of every token it signs."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "signing",
+              "retiring"
+            ],
+            "description": "`waiting`: published, not signing yet. `signing`: signs every new token. `retiring`: only checks tokens it already signed."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "signsFrom": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "signsUntil": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Null while it has no successor."
+          },
+          "removedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When it stops being published and accepted. Null while it has no successor."
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "createdAt",
+          "signsFrom",
+          "signsUntil",
+          "removedAt"
         ]
       },
       "OpenIdConfiguration": {
@@ -6362,6 +6459,262 @@
           },
           "422": {
             "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/signing-keys": {
+      "get": {
+        "operationId": "listSigningKeys",
+        "tags": [
+          "Signing keys"
+        ],
+        "summary": "List a realm's signing keys",
+        "description": "Every key the realm publishes. Empty until the realm first needs one. Private keys are never returned.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "Items per page."
+            },
+            "required": false,
+            "description": "Items per page.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "default": 0,
+              "description": "Items to skip."
+            },
+            "required": false,
+            "description": "Items to skip.",
+            "name": "offset",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Published keys.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SigningKeyList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/signing-keys/rotate": {
+      "post": {
+        "operationId": "rotateSigningKey",
+        "tags": [
+          "Signing keys"
+        ],
+        "summary": "Rotate the signing key",
+        "description": "Publishes a new key now, signs with it after 10 minutes, and removes the old one 25 hours after that. Nothing stops working in between, as long as applications read keys from the JWKS.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The new key, waiting.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SigningKey"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A new key is already waiting to take over.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not configured to do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realms/{realm}/signing-keys/replace": {
+      "post": {
+        "operationId": "replaceSigningKeys",
+        "tags": [
+          "Signing keys"
+        ],
+        "summary": "Replace the signing keys now",
+        "description": "For a leaked key. Deletes every key of the realm and signs with a new one at once. All access tokens and ID tokens already issued stop working; refresh tokens keep working.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The new key, signing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SigningKey"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is not configured to do this.",
             "content": {
               "application/json": {
                 "schema": {

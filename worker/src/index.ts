@@ -1,6 +1,7 @@
 import { createApp } from "./app";
 import { registerDocs } from "./docs";
 import { archiveAuditLogs } from "./lib/audit-archive";
+import { rotateDueSigningKeys } from "./lib/key-rotation";
 import { registerOpenApi } from "./openapi";
 import { registerRoutes } from "./routes";
 
@@ -21,5 +22,6 @@ app.notFound((c) => c.env.ASSETS.fetch(c.req.raw));
 export default Object.assign(app, {
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(archiveAuditLogs(env));
+    ctx.waitUntil(rotateDueSigningKeys(env));
   },
 });

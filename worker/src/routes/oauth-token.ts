@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../app";
 import { looksLikeUserId } from "../domain/client-rules";
+import { JWKS_MAX_AGE_SECONDS } from "../domain/signing-keys";
 import { issuerOf } from "../lib/issuer";
 import { signJwt } from "../lib/jwt";
 import { authenticate, CORS, fail, NO_STORE, single, type OAuthContext } from "../lib/oauth-http";
@@ -353,6 +354,6 @@ oauthTokenRoutes.get("/realms/:realm/oauth/jwks", async (c) => {
   // Public keys change rarely and relying parties fetch this often, so let them cache it briefly.
   return c.json({ keys: await c.var.repositories.keys.publicKeys(secret) }, 200, {
     ...CORS,
-    "Cache-Control": "public, max-age=300",
+    "Cache-Control": `public, max-age=${JWKS_MAX_AGE_SECONDS}`,
   });
 });

@@ -5,11 +5,13 @@ import { Button, DetailRow, PageHeading, SelectField, SettingRow, SettingsCard, 
 import { RealmBrandingCard } from "@/features/realms/RealmBrandingCard";
 import { RealmLifecycleCard } from "@/features/realms/RealmLifecycleCard";
 import { realmAuthorizeUrl, realmIssuer, useRealm, type Realm } from "@/features/realms/realm";
+import { SigningKeysCard } from "@/features/signing-keys/SigningKeysCard";
 import type { UpdateRealmInput } from "@/features/realms/useRealms";
 
 const settingsSections = [
   { id: "security", label: "Security" },
   { id: "sessions", label: "Sessions" },
+  { id: "signing-keys", label: "Signing keys" },
   { id: "branding", label: "Realm branding" },
   { id: "realm-info", label: "Realm details" },
   { id: "lifecycle", label: "Danger zone" },
@@ -167,6 +169,7 @@ export function SettingsPage({ onUpdateRealm, onDeleteRealm }: SettingsPageProps
               }
             />
           </SettingsCard>
+          <SigningKeysCard key={`keys-${realm.id}`} realm={realm} onSave={onUpdateRealm} />
           <RealmBrandingCard key={realm.id} realm={realm} onSave={onUpdateRealm} />
           <SettingsCard
             id="realm-info"

@@ -33,6 +33,9 @@ First public preview. Authflared is pre-release and has not had an independent s
 
 ### Added
 
+- Signing key rotation: rotate without downtime, replace a leaked key at once, or rotate automatically every
+  `signingKeyRotationDays`. In the console under Settings, and at `/api/realms/{realm}/signing-keys`. Migration
+  `0021_signing_key_rotation.sql`: apply it before deploying this version.
 - Service accounts page in the console, and `GET /api/realms/{realm}/service-accounts`: the machines of a realm with their
   scopes and roles. The Clients page now lists applications only, and the client list and counts take `kind`.
 - Discovery lists the `client_credentials` grant.

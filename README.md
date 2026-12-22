@@ -270,7 +270,27 @@ withdrawn are all inactive at once.
 - Public clients are refused (`401 invalid_client`), because the answer includes the person's email.
 - The audit log records a refused caller (`introspect`, failure), never the token.
 
-Not built yet: signing key rotation.
+### Signing key rotation
+
+Each realm signs with its own key. Rotate it in the console (Settings, **Signing keys**) or over the API:
+
+| Method and path | What |
+| --- | --- |
+| `GET /api/realms/{realm}/signing-keys` | The published keys: `waiting`, `signing` or `retiring` |
+| `POST /api/realms/{realm}/signing-keys/rotate` | Routine change, with no downtime |
+| `POST /api/realms/{realm}/signing-keys/replace` | Emergency change for a leaked key |
+
+- **Rotate** publishes a new key at once, signs with it after 10 minutes (twice the JWKS cache time), and removes the old key 25
+  hours later, when nothing it signed can still be valid. A second rotation in those 10 minutes is a `409`.
+- **Replace** deletes every key of the realm and signs with a new one immediately. Access and ID tokens already issued stop
+  working; refresh tokens keep working. Applications that cache the key list may accept old tokens for up to 5 more minutes.
+- **Automatic:** set `signingKeyRotationDays` (7 to 365) on the realm. The daily Cron Trigger starts the rotation. It is off by
+  default, because an application with a key copied into its settings stops working when the key changes.
+- Applications must read keys from `jwks_uri` and choose by `kid`, refetching when they meet an unknown one. Standard libraries do.
+- Only administrators can do this, never a machine caller, and each change is in the audit log.
+
+If `SIGNING_KEY_SECRET` itself leaked, replacing the keys is not enough: it also encrypts authenticator secrets and identity
+provider secrets, and there is no supported way to change it yet.
 
 ## Sign in with an email code
 

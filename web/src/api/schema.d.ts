@@ -656,6 +656,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/realms/{realm}/signing-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a realm's signing keys
+         * @description Every key the realm publishes. Empty until the realm first needs one. Private keys are never returned.
+         */
+        get: operations["listSigningKeys"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/realms/{realm}/signing-keys/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate the signing key
+         * @description Publishes a new key now, signs with it after 10 minutes, and removes the old one 25 hours after that. Nothing stops working in between, as long as applications read keys from the JWKS.
+         */
+        post: operations["rotateSigningKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/realms/{realm}/signing-keys/replace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace the signing keys now
+         * @description For a leaked key. Deletes every key of the realm and signs with a new one at once. All access tokens and ID tokens already issued stop working; refresh tokens keep working.
+         */
+        post: operations["replaceSigningKeys"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/realms/{realm}/.well-known/openid-configuration": {
         parameters: {
             query?: never;
@@ -785,6 +845,8 @@ export interface components {
             refreshTokenTtl: number;
             /** @description Applies to confidential clients. A public client's refresh tokens always rotate. */
             refreshTokenRotation: boolean;
+            /** @description Rotate the signing key automatically after this many days. Null: only when an administrator asks. */
+            signingKeyRotationDays: number | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -835,6 +897,8 @@ export interface components {
             refreshTokenTtl?: number;
             /** @description Applies to confidential clients. A public client's refresh tokens always rotate. */
             refreshTokenRotation?: boolean;
+            /** @description Rotate the signing key automatically after this many days. Null: only when an administrator asks. */
+            signingKeyRotationDays?: number | null;
         };
         UpdateRealm: {
             /** @example Production realm */
@@ -859,6 +923,8 @@ export interface components {
             refreshTokenTtl?: number;
             /** @description Applies to confidential clients. A public client's refresh tokens always rotate. */
             refreshTokenRotation?: boolean;
+            /** @description Rotate the signing key automatically after this many days. Null: only when an administrator asks. */
+            signingKeyRotationDays?: number | null;
         };
         UserList: {
             users: components["schemas"]["User"][];
@@ -1339,6 +1405,34 @@ export interface components {
              * @description When the maximum lifetime ends the session, however active.
              */
             expiresAt: string;
+        };
+        SigningKeyList: {
+            signingKeys: components["schemas"]["SigningKey"][];
+            /** @description Matches before limit and offset. */
+            total: number;
+        };
+        SigningKey: {
+            /** @description The key id (`kid`) in the header of every token it signs. */
+            id: string;
+            /**
+             * @description `waiting`: published, not signing yet. `signing`: signs every new token. `retiring`: only checks tokens it already signed.
+             * @enum {string}
+             */
+            status: "waiting" | "signing" | "retiring";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            signsFrom: string;
+            /**
+             * Format: date-time
+             * @description Null while it has no successor.
+             */
+            signsUntil: string | null;
+            /**
+             * Format: date-time
+             * @description When it stops being published and accepted. Null while it has no successor.
+             */
+            removedAt: string | null;
         };
         OpenIdConfiguration: {
             /**
@@ -4279,6 +4373,188 @@ export interface operations {
             };
             /** @description The request body, parameters, or resulting state is invalid. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listSigningKeys: {
+        parameters: {
+            query?: {
+                /** @description Items per page. */
+                limit?: number;
+                /** @description Items to skip. */
+                offset?: number | null;
+            };
+            header?: never;
+            path: {
+                /** @description URL slug used in the issuer. Immutable after creation. */
+                realm: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Published keys. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SigningKeyList"];
+                };
+            };
+            /** @description The access token is missing, invalid, or expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The resource does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The request body, parameters, or resulting state is invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    rotateSigningKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description URL slug used in the issuer. Immutable after creation. */
+                realm: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new key, waiting. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SigningKey"];
+                };
+            };
+            /** @description The access token is missing, invalid, or expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The resource does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A new key is already waiting to take over. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The request body, parameters, or resulting state is invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The server is not configured to do this. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    replaceSigningKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description URL slug used in the issuer. Immutable after creation. */
+                realm: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new key, signing. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SigningKey"];
+                };
+            };
+            /** @description The access token is missing, invalid, or expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The resource does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The request body, parameters, or resulting state is invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The server is not configured to do this. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
