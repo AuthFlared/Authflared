@@ -33,6 +33,9 @@ First public preview. Authflared is pre-release and has not had an independent s
 
 ### Added
 
+- First-run setup in the browser: while there is no administrator, `npm run deploy` (and the Deploy to Cloudflare button) prints
+  a one-time link for creating one, and the console says where to find it instead of "Unknown application". Migration
+  `0022_setup_links.sql`.
 - `npm run deploy`, and so the Deploy to Cloudflare button, applies database migrations before deploying. Scripts and docs name
   the database by its binding (`DB`), so they work whatever the database is called.
 - Signing key rotation: rotate without downtime, replace a leaked key at once, or rotate automatically every

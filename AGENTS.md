@@ -14,7 +14,7 @@ anything security-sensitive.
 | `web/`        | The admin console: React + Vite. See `web/README.md`.                       |
 | `migrations/` | D1 SQL migrations, numbered, applied in order.                              |
 | `api/`        | `openapi.json`, generated from the Worker's route schemas. Do not hand-edit. |
-| `scripts/`    | Dev server, first-admin bootstrap, OpenAPI export.                          |
+| `scripts/`    | Dev server, deploy and setup link, first-admin bootstrap, OpenAPI export.   |
 | `db/`         | Development seed data (example.com addresses only).                         |
 
 ## Commands (run from the repository root)

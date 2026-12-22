@@ -233,6 +233,14 @@ export const invitations = sqliteTable("invitations", {
   createdAt: createdAt(),
 });
 
+// migrations/0022_setup_links.sql
+export const setupLinks = sqliteTable("setup_links", {
+  id: text("id").primaryKey(),
+  realmId: text("realm_id").notNull(),
+  expiresAt: integer("expires_at").notNull(),
+  createdAt: createdAt(),
+});
+
 // migrations/0014_password_resets.sql
 export const passwordResets = sqliteTable("password_resets", {
   id: text("id").primaryKey(),

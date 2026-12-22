@@ -25,6 +25,7 @@ import { discoveryRoutes, realmDomainRoutes } from "./routes/realm-domains";
 import { realmRoutes } from "./routes/realms";
 import { roleRoutes } from "./routes/roles";
 import { sessionRoutes } from "./routes/sessions";
+import { setupRoutes } from "./routes/setup";
 import { signingKeyRoutes } from "./routes/signing-keys";
 import { userRoutes } from "./routes/users";
 import { wellKnownRoutes } from "./routes/well-known";
@@ -78,6 +79,8 @@ export function registerRoutes(app: OpenAPIHono<AppEnv>) {
   // Services ask what a set of roles may do. Always a live lookup: tokens carry role names, never permissions.
   app.use("/realms/:realm/permissions/resolve", withRealmScope);
   app.use("/realms/:realm/invite/:token", withHtmlRealmScope);
+  // First-run setup, from the link a deployment prints.
+  app.use("/realms/:realm/setup/:token", withHtmlRealmScope);
   // Password resets follow the same split: JSON for the application, HTML for the person.
   app.use("/realms/:realm/password-resets", withRealmScope);
   app.use("/realms/:realm/password-reset/:token", withHtmlRealmScope);
@@ -114,6 +117,7 @@ export function registerRoutes(app: OpenAPIHono<AppEnv>) {
   app.route("/", oauthIntrospectRoutes);
   app.route("/", invitationRoutes);
   app.route("/", passwordResetRoutes);
+  app.route("/", setupRoutes);
   app.route("/", permissionRoutes);
   app.route("/", wellKnownRoutes);
   app.route("/", discoveryRoutes);

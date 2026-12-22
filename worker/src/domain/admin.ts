@@ -1,6 +1,8 @@
 // The realm whose users administer Authflared, and the OAuth client the admin console signs in with.
 export const MASTER_REALM = "master";
 export const ADMIN_CLIENT_ID = "admin-console";
+/** For the first administrator, who can do everything. The same as in scripts/bootstrap-admin.mjs. */
+export const MIN_ADMIN_PASSWORD_LENGTH = 12;
 
 /**
  * The one scope a machine (client_credentials) caller can hold in the master realm. It lets CI create and manage SERVICE clients
