@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../app";
+import { looksLikeUserId } from "../domain/client-rules";
 import { issuerOf } from "../lib/issuer";
 import { signJwt } from "../lib/jwt";
 import { authenticate, CORS, fail, NO_STORE, single, type OAuthContext } from "../lib/oauth-http";
@@ -209,7 +210,9 @@ async function refreshTokenGrant(c: OAuthContext, form: Record<string, unknown>,
   const invalid = () => fail(c, 400, "invalid_grant", REFRESH_ERROR);
 
   const realm = c.var.realm;
-  const grant = await c.var.repositories.refreshTokens.redeem(token, client.id, realm.refreshTokenRotation);
+  // A public client has no secret, so a stolen refresh token is usable by anyone: it always rotates (RFC 9700 section 4.14.2).
+  const rotate = client.type === "public" || realm.refreshTokenRotation;
+  const grant = await c.var.repositories.refreshTokens.redeem(token, client.id, rotate);
   if (!grant) return invalid();
 
   // A refresh may ask for less than was originally granted, never more.
@@ -225,7 +228,7 @@ async function refreshTokenGrant(c: OAuthContext, form: Record<string, unknown>,
   if (!(await c.var.repositories.roles.mayUse(user.id, { clientRef: client.id }))) return invalid();
 
   // With rotation, the client trades its token for a new one in the same family. Without it, the token stays valid and is not reissued.
-  const refreshToken = realm.refreshTokenRotation
+  const refreshToken = rotate
     ? await c.var.repositories.refreshTokens.issue(
         { clientRef: client.id, userId: user.id, scope: grant.scope, familyId: grant.familyId },
         realm.refreshTokenTtl,
@@ -242,12 +245,15 @@ async function refreshTokenGrant(c: OAuthContext, form: Record<string, unknown>,
  *   - only for confidential clients, and only for scopes someone explicitly allowed for that client (service_scopes,
  *     empty by default), so a client that merely lists the grant gets nothing;
  *   - only names from the fixed SERVICE_SCOPES list, a short-lived access token, no refresh token and no ID token.
- * The token's subject is the client itself, not a person.
+ * The token's subject is the client itself, not a person, and `subject_type: "service"` says so.
  */
 async function clientCredentialsGrant(c: OAuthContext, form: Record<string, unknown>, client: Client, secret: string) {
   const realm = c.var.realm;
   if (client.type !== "confidential")
     return fail(c, 400, "unauthorized_client", "This application is not allowed to use that grant.");
+  // New clients cannot have such an ID; this stops one created before that rule from getting a token that names a person.
+  if (looksLikeUserId(client.clientId))
+    return fail(c, 400, "unauthorized_client", "This client's ID looks like a user ID. Register it under another ID.");
 
   const requested = single(form, "scope");
   if (requested === null) return fail(c, 400, "invalid_request", "A parameter was sent more than once.");
@@ -269,6 +275,7 @@ async function clientCredentialsGrant(c: OAuthContext, form: Record<string, unkn
     {
       iss: issuerOf(c.req.url, realm.name),
       sub: client.clientId,
+      subject_type: "service",
       aud: client.clientId,
       client_id: client.clientId,
       scope,

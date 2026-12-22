@@ -46,6 +46,7 @@ export function registerRoutes(app: OpenAPIHono<AppEnv>) {
   app.use("/api/realms/:realm/users/*", withRealmScope);
   app.use("/api/realms/:realm/clients", withRealmScope);
   app.use("/api/realms/:realm/clients/*", withRealmScope);
+  app.use("/api/realms/:realm/service-accounts", withRealmScope);
   app.use("/api/realms/:realm/roles", withRealmScope);
   app.use("/api/realms/:realm/roles/*", withRealmScope);
   app.use("/api/realms/:realm/identity-providers", withRealmScope);

@@ -38,6 +38,17 @@ export function isPrivateSchemeRedirectUri(value: string): boolean {
 /** Whether a redirect URI may be registered at all (the client-type rule is in clientRuleIssues). */
 export const isValidRedirectUri = (value: string) => isWebRedirectUri(value) || isPrivateSchemeRedirectUri(value);
 
+/**
+ * Whether a client ID looks like a user's id (a UUID). A service token's subject is its client ID, and a person's is their user
+ * id, so a client named after a person could be taken for them by an API that only reads `sub`.
+ */
+export const looksLikeUserId = (clientId: string) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(clientId);
+
+/** A service account: confidential, and the client_credentials grant is all it does. A machine, not an application people sign in to. */
+export const isServiceClient = (client: Pick<Client, "type" | "grantTypes">) =>
+  client.type === "confidential" && client.grantTypes.length === 1 && client.grantTypes[0] === "client_credentials";
+
 /** Fills in what a client gets when the administrator leaves a field out. */
 export const withDefaults = <T extends Partial<ClientState>>(input: T) => ({
   ...input,

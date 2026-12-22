@@ -1,4 +1,5 @@
 import {
+  Bot,
   Box,
   ChevronsLeft,
   ChevronsRight,
@@ -13,19 +14,9 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import type { Page } from "@/app/routes";
 import { IconButton } from "@/components/ui";
 import { ProfileMenu } from "./ProfileMenu";
-
-export type Page =
-  | "Overview"
-  | "Clients"
-  | "Users"
-  | "Audit log"
-  | "Roles"
-  | "Sessions"
-  | "Identity providers"
-  | "Settings"
-  | "Documentation";
 
 type NavEntry = { page: Page; icon: LucideIcon; external?: boolean };
 type NavSection = { label: string; description: string; items: NavEntry[] };
@@ -37,6 +28,7 @@ const sections: NavSection[] = [
     items: [
       { page: "Overview", icon: LayoutDashboard },
       { page: "Clients", icon: Box },
+      { page: "Service accounts", icon: Bot },
       { page: "Users", icon: Users },
       { page: "Audit log", icon: ScrollText },
     ],

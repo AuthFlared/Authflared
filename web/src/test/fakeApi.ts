@@ -18,19 +18,13 @@ export const fakeRealm = (name: string, displayName: string, overrides: Partial<
   accentColor: null,
   branding: null,
   requireMfa: false,
-  allowRegistration: false,
   passwordMinLength: 12,
   loginMethods: ["password"],
-  allowedEmailDomains: [],
   sessionIdleTimeout: 1800,
   sessionMaxLifetime: 28800,
   accessTokenTtl: 900,
   refreshTokenTtl: 2_592_000,
   refreshTokenRotation: true,
-  emailProvider: "none",
-  emailFrom: null,
-  emailSettings: {},
-  settings: {},
   createdAt: "2026-10-01T09:00:00.000Z",
   updatedAt: "2026-10-01T09:00:00.000Z",
   ...overrides,
@@ -310,6 +304,27 @@ export function createFakeApi(
       return Response.json({ scopes: serviceScopeNames.get(clientId) ?? [] });
     }
 
+    const accountsOf = url.pathname.match(/^\/api\/realms\/([^/]+)\/service-accounts$/);
+    if (accountsOf) {
+      const list = await handleClients(
+        accountsOf[1],
+        undefined,
+        false,
+        "GET",
+        new URL(`${url.href}&kind=service`),
+      ).json();
+      const { clients: found, total } = list as { clients: ApiClient[]; total: number };
+      const serviceAccounts = found.map((client) => ({
+        client,
+        scopes: serviceScopeNames.get(client.id) ?? [],
+        roles: (serviceRoleIds.get(client.id) ?? []).map((id) => {
+          const role = roles.find((item) => item.id === id)!;
+          return { id, name: role.name };
+        }),
+      }));
+      return Response.json({ serviceAccounts, total });
+    }
+
     const scopedClients = url.pathname.match(/^\/api\/realms\/([^/]+)\/clients(?:\/([^/]+))?(\/rotate-secret)?$/);
     if (scopedClients)
       return handleClients(scopedClients[1], scopedClients[2], Boolean(scopedClients[3]), method, url, body);
@@ -495,6 +510,12 @@ export function createFakeApi(
     return issues;
   };
 
+  const ofKind = (client: ApiClient, url: URL) => {
+    const kind = url.searchParams.get("kind");
+    const service = client.type === "confidential" && client.grantTypes.join() === "client_credentials";
+    return !kind || (kind === "service") === service;
+  };
+
   // Every lookup below filters on the realm from the URL, exactly as the Worker's ClientRepository does.
   function handleClients(
     realmName: string,
@@ -523,6 +544,7 @@ export function createFakeApi(
             (client) =>
               (!status || client.status === status) &&
               (!protocol || client.protocol === protocol) &&
+              ofKind(client, url) &&
               (!search || client.clientId.includes(search) || client.name.toLowerCase().includes(search)),
           )
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -574,7 +596,7 @@ export function createFakeApi(
       }
     }
     if (idOrSummary === "summary" && method === "GET") {
-      const all = inRealm();
+      const all = inRealm().filter((client) => ofKind(client, url));
       return Response.json({
         total: all.length,
         enabled: all.filter((c) => c.status === "enabled").length,

@@ -36,7 +36,7 @@ describe("GET /realms/{realm}/.well-known/openid-configuration", () => {
     ])
       expect(doc[key]).toMatch(new RegExp(`^${base}/oauth/`));
     expect(doc.code_challenge_methods_supported).toEqual(["S256"]);
-    expect(doc.grant_types_supported).toEqual(["authorization_code", "refresh_token"]);
+    expect(doc.grant_types_supported).toEqual(["authorization_code", "refresh_token", "client_credentials"]);
     expect(doc.scopes_supported).toEqual(["openid", "profile", "email", "offline_access"]);
   });
 

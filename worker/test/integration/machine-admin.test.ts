@@ -251,6 +251,11 @@ describe("a machine admin (master client holding admin:service-clients)", () => 
     });
   });
 
+  it("cannot read the service accounts overview, which shows roles", async () => {
+    const { env, ciToken } = await setup();
+    expect((await machine(env, await ciToken(), "/api/realms/acme/service-accounts")).status).toBe(401);
+  });
+
   it("cannot grant anything but permissions:read, and never in or to the master realm", async () => {
     const { env, ciToken, ci } = await setup();
     const bearer = await ciToken();

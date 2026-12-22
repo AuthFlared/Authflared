@@ -34,18 +34,14 @@ describe("realms API", () => {
       displayName: "Production realm",
       status: "active",
       requireMfa: false,
-      allowRegistration: false,
       passwordMinLength: 12,
       loginMethods: ["password"],
-      allowedEmailDomains: [],
       sessionIdleTimeout: 1800,
       sessionMaxLifetime: 28800,
       accessTokenTtl: 900,
       refreshTokenRotation: true,
-      emailProvider: "none",
       logoUrl: null,
       accentColor: null,
-      settings: {},
     });
     expect(realm.id).toMatch(/^[0-9a-f-]{36}$/);
     expect(new Date(realm.createdAt as string).toISOString()).toBe(realm.createdAt);
@@ -58,18 +54,48 @@ describe("realms API", () => {
       displayName: "Staging",
       requireMfa: true,
       accentColor: "#1A2b3C",
-      allowedEmailDomains: ["acme.co"],
-      emailProvider: "resend",
-      emailFrom: "noreply@acme.co",
+      loginMethods: ["password", "email_otp"],
     });
     expect(res.status).toBe(201);
     expect(await res.json()).toMatchObject({
       requireMfa: true,
       accentColor: "#1A2b3C",
-      allowedEmailDomains: ["acme.co"],
-      emailProvider: "resend",
-      emailFrom: "noreply@acme.co",
+      loginMethods: ["password", "email_otp"],
     });
+  });
+
+  it("refuses settings that would do nothing, instead of accepting them silently", async () => {
+    const env = testEnv();
+    await create(env, { name: "acme", displayName: "Acme" });
+    for (const body of [
+      { allowedEmailDomains: ["acme.co"] },
+      { allowRegistration: true },
+      { emailProvider: "resend" },
+      { emailFrom: "noreply@acme.co" },
+      { emailSettings: { key: "x" } },
+      { settings: { a: 1 } },
+      { loginMethods: ["password", "passkey"] },
+      { loginMethods: ["social"] },
+    ])
+      expect((await call(env, "/api/realms/acme", { method: "PATCH", body })).status, JSON.stringify(body)).toBe(422);
+  });
+
+  it("does not show the unused columns", async () => {
+    const env = testEnv();
+    const realm = await (await create(env, { name: "acme", displayName: "Acme" })).json();
+    for (const field of ["allowRegistration", "allowedEmailDomains", "emailProvider", "emailSettings", "settings"])
+      expect(realm).not.toHaveProperty(field);
+  });
+
+  it("leaves out a sign-in method an earlier version stored but never had", async () => {
+    const env = testEnv();
+    await create(env, { name: "acme", displayName: "Acme" });
+    const methods = async (stored: string) => {
+      await env.DB.prepare("UPDATE realms SET login_methods = ? WHERE name = 'acme'").bind(stored).run();
+      return ((await (await call(env, "/api/realms/acme")).json()) as { loginMethods: string[] }).loginMethods;
+    };
+    expect(await methods('["password","passkey","email_otp"]')).toEqual(["password", "email_otp"]);
+    expect(await methods('["social"]')).toEqual(["password"]);
   });
 
   it("rejects a duplicate name with 409", async () => {
@@ -119,14 +145,14 @@ describe("realms API", () => {
     await create(env, { name: "acme", displayName: "Acme", requireMfa: true });
     const res = await call(env, "/api/realms/acme", {
       method: "PATCH",
-      body: { displayName: "Acme Core", accentColor: "#112233", allowedEmailDomains: ["acme.co", "acme.io"] },
+      body: { displayName: "Acme Core", accentColor: "#112233", passwordMinLength: 14 },
     });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({
       name: "acme",
       displayName: "Acme Core",
       accentColor: "#112233",
-      allowedEmailDomains: ["acme.co", "acme.io"],
+      passwordMinLength: 14,
       requireMfa: true,
     });
   });

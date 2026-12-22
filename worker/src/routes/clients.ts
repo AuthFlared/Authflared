@@ -8,12 +8,13 @@ import {
   getClientServiceScopesRoute,
   getClientSummaryRoute,
   listClientsRoute,
+  listServiceAccountsRoute,
   rotateClientSecretRoute,
   setClientServiceScopesRoute,
   updateClientRoute,
 } from "../contract/clients";
 import { MACHINE_GRANTABLE_SERVICE_SCOPES } from "../domain/admin";
-import { clientRuleIssues, withDefaults } from "../domain/client-rules";
+import { clientRuleIssues, isServiceClient, withDefaults } from "../domain/client-rules";
 import { allowedScopeNames } from "../lib/service";
 import type { Client } from "../schemas/client";
 import { validationError } from "../lib/errors";
@@ -31,9 +32,6 @@ const exists = (clientId: string) => ({
   },
 });
 
-/** A service client: confidential, and the client_credentials grant is all it does. The only kind a machine admin may touch. */
-const isServiceClient = (client: Pick<Client, "type" | "grantTypes">) =>
-  client.type === "confidential" && client.grantTypes.length === 1 && client.grantTypes[0] === "client_credentials";
 /**
  * What a machine admin may rotate or re-scope: a service client that holds nothing beyond what a machine could grant (only
  * permissions:read, no roles). Rotating returns the new secret, so allowing it for a client an administrator gave more would let
@@ -51,8 +49,24 @@ const machineForbidden = (what: string) => ({
 
 export const clientRoutes = createApp()
   .openapi(listClientsRoute, async (c) => c.json(await c.var.repositories.clients.list(c.req.valid("query")), 200))
+  .openapi(listServiceAccountsRoute, async (c) => {
+    const { accounts, total } = await c.var.repositories.clients.listServiceAccounts(c.req.valid("query"));
+    const roles = await c.var.repositories.roles.rolesOfClients(accounts.map(({ client }) => client.id));
+    return c.json(
+      {
+        serviceAccounts: accounts.map((account) => ({
+          ...account,
+          roles: (roles.get(account.client.id) ?? []).map(({ id, name }) => ({ id, name })),
+        })),
+        total,
+      },
+      200,
+    );
+  })
   // Registered before /{id} so "summary" is never read as a client id.
-  .openapi(getClientSummaryRoute, async (c) => c.json(await c.var.repositories.clients.summary(), 200))
+  .openapi(getClientSummaryRoute, async (c) =>
+    c.json(await c.var.repositories.clients.summary(c.req.valid("query").kind), 200),
+  )
   .openapi(createClientRoute, async (c) => {
     const input = c.req.valid("json");
     const resolved = { ...input, ...withDefaults(input) };

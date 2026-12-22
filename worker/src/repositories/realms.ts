@@ -1,5 +1,6 @@
 import { asc, count, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
+import { LOGIN_METHODS } from "../domain/login-methods";
 import type { CreateRealm, Realm, UpdateRealm } from "../schemas/realm";
 import { realms } from "./schema";
 import { defined, isUniqueViolation, isoFromSeconds } from "./sql";
@@ -9,7 +10,16 @@ type RealmRow = typeof realms.$inferSelect;
 export class RealmExistsError extends Error {}
 
 export function toRealm(row: RealmRow): Realm {
-  return { ...row, createdAt: isoFromSeconds(row.createdAt), updatedAt: isoFromSeconds(row.updatedAt) };
+  // Columns from the first migration that nothing ever used. They are not part of the API, so they stop here.
+  const { allowRegistration, allowedEmailDomains, emailProvider, emailFrom, emailSettings, settings, ...realm } = row;
+  // A row may still list a method an earlier version accepted but never had.
+  const known = realm.loginMethods.filter((method) => LOGIN_METHODS.includes(method));
+  return {
+    ...realm,
+    loginMethods: known.length > 0 ? known : ["password"],
+    createdAt: isoFromSeconds(row.createdAt),
+    updatedAt: isoFromSeconds(row.updatedAt),
+  };
 }
 
 /**

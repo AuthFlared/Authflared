@@ -7,6 +7,7 @@ import { signOut, startSignIn } from "@/features/auth/auth";
 import { useAdmin } from "@/features/auth/useAdmin";
 import { ClientsPage } from "@/features/clients/ClientsPage";
 import { searchClients, useClientSummary, type Client } from "@/features/clients/useClients";
+import { isServiceClient } from "@/features/clients/serviceAccess";
 import { DocumentationPage } from "@/features/documentation/DocumentationPage";
 import { OverviewPage } from "@/features/overview/OverviewPage";
 import { CreateRealmForm } from "@/features/realms/CreateRealmForm";
@@ -16,6 +17,7 @@ import { useRealms, type UpdateRealmInput } from "@/features/realms/useRealms";
 import { IdentityProvidersPage } from "@/features/identity-providers/IdentityProvidersPage";
 import { SessionsPage } from "@/features/sessions/SessionsPage";
 import { RolesPage } from "@/features/roles/RolesPage";
+import { ServiceAccountsPage } from "@/features/service-accounts/ServiceAccountsPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { UsersPage } from "@/features/users/UsersPage";
 import { searchUsers, type User } from "@/features/users/useUsers";
@@ -114,7 +116,11 @@ export function App() {
 
   const searchResults = globalSearch.trim()
     ? [
-        ...clientHits.map((client) => ({ title: client.name, detail: client.clientId, page: "Clients" as Page })),
+        ...clientHits.map((client) => ({
+          title: client.name,
+          detail: client.clientId,
+          page: (isServiceClient(client) ? "Service accounts" : "Clients") as Page,
+        })),
         ...userHits.map((user) => ({ title: user.displayName, detail: user.email, page: "Users" as Page })),
       ].slice(0, 6)
     : [];
@@ -260,6 +266,9 @@ export function App() {
                     initialQuery={pageSearch}
                     onNotice={setNotice}
                   />
+                )}
+                {active === "Service accounts" && (
+                  <ServiceAccountsPage key={realm.id} initialQuery={pageSearch} onNotice={setNotice} />
                 )}
                 {active === "Users" && <UsersPage key={realm.id} initialQuery={pageSearch} onNotice={setNotice} />}
                 {active === "Audit log" && <AuditLogPage key={realm.id} initialQuery={pageSearch} />}

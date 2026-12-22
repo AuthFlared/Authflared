@@ -247,9 +247,6 @@
           "requireMfa": {
             "type": "boolean"
           },
-          "allowRegistration": {
-            "type": "boolean"
-          },
           "passwordMinLength": {
             "type": "integer",
             "minimum": 8,
@@ -261,23 +258,11 @@
               "type": "string",
               "enum": [
                 "password",
-                "passkey",
-                "social",
                 "email_otp"
               ]
             },
             "minItems": 1,
             "description": "Extra ways to sign in. `email_otp` adds \"Email me a sign-in code\" to the sign-in page; it needs email sending to be set up. Passwords always work."
-          },
-          "allowedEmailDomains": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 3,
-              "maxLength": 253
-            },
-            "maxItems": 100,
-            "description": "Empty means any domain."
           },
           "sessionIdleTimeout": {
             "type": "integer",
@@ -304,31 +289,8 @@
             "description": "Seconds."
           },
           "refreshTokenRotation": {
-            "type": "boolean"
-          },
-          "emailProvider": {
-            "type": "string",
-            "enum": [
-              "none",
-              "resend",
-              "ses",
-              "smtp"
-            ]
-          },
-          "emailFrom": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "maxLength": 200
-          },
-          "emailSettings": {
-            "type": "object",
-            "additionalProperties": {}
-          },
-          "settings": {
-            "type": "object",
-            "additionalProperties": {}
+            "type": "boolean",
+            "description": "Applies to confidential clients. A public client's refresh tokens always rotate."
           },
           "createdAt": {
             "type": "string",
@@ -348,19 +310,13 @@
           "accentColor",
           "branding",
           "requireMfa",
-          "allowRegistration",
           "passwordMinLength",
           "loginMethods",
-          "allowedEmailDomains",
           "sessionIdleTimeout",
           "sessionMaxLifetime",
           "accessTokenTtl",
           "refreshTokenTtl",
           "refreshTokenRotation",
-          "emailProvider",
-          "emailFrom",
-          "emailSettings",
-          "settings",
           "createdAt",
           "updatedAt"
         ]
@@ -451,9 +407,6 @@
           "requireMfa": {
             "type": "boolean"
           },
-          "allowRegistration": {
-            "type": "boolean"
-          },
           "passwordMinLength": {
             "type": "integer",
             "minimum": 8,
@@ -465,23 +418,11 @@
               "type": "string",
               "enum": [
                 "password",
-                "passkey",
-                "social",
                 "email_otp"
               ]
             },
             "minItems": 1,
             "description": "Extra ways to sign in. `email_otp` adds \"Email me a sign-in code\" to the sign-in page; it needs email sending to be set up. Passwords always work."
-          },
-          "allowedEmailDomains": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 3,
-              "maxLength": 253
-            },
-            "maxItems": 100,
-            "description": "Empty means any domain."
           },
           "sessionIdleTimeout": {
             "type": "integer",
@@ -508,31 +449,8 @@
             "description": "Seconds."
           },
           "refreshTokenRotation": {
-            "type": "boolean"
-          },
-          "emailProvider": {
-            "type": "string",
-            "enum": [
-              "none",
-              "resend",
-              "ses",
-              "smtp"
-            ]
-          },
-          "emailFrom": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "maxLength": 200
-          },
-          "emailSettings": {
-            "type": "object",
-            "additionalProperties": {}
-          },
-          "settings": {
-            "type": "object",
-            "additionalProperties": {}
+            "type": "boolean",
+            "description": "Applies to confidential clients. A public client's refresh tokens always rotate."
           }
         },
         "required": [
@@ -578,9 +496,6 @@
           "requireMfa": {
             "type": "boolean"
           },
-          "allowRegistration": {
-            "type": "boolean"
-          },
           "passwordMinLength": {
             "type": "integer",
             "minimum": 8,
@@ -592,23 +507,11 @@
               "type": "string",
               "enum": [
                 "password",
-                "passkey",
-                "social",
                 "email_otp"
               ]
             },
             "minItems": 1,
             "description": "Extra ways to sign in. `email_otp` adds \"Email me a sign-in code\" to the sign-in page; it needs email sending to be set up. Passwords always work."
-          },
-          "allowedEmailDomains": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 3,
-              "maxLength": 253
-            },
-            "maxItems": 100,
-            "description": "Empty means any domain."
           },
           "sessionIdleTimeout": {
             "type": "integer",
@@ -635,31 +538,8 @@
             "description": "Seconds."
           },
           "refreshTokenRotation": {
-            "type": "boolean"
-          },
-          "emailProvider": {
-            "type": "string",
-            "enum": [
-              "none",
-              "resend",
-              "ses",
-              "smtp"
-            ]
-          },
-          "emailFrom": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "maxLength": 200
-          },
-          "emailSettings": {
-            "type": "object",
-            "additionalProperties": {}
-          },
-          "settings": {
-            "type": "object",
-            "additionalProperties": {}
+            "type": "boolean",
+            "description": "Applies to confidential clients. A public client's refresh tokens always rotate."
           }
         },
         "additionalProperties": false
@@ -986,6 +866,65 @@
         },
         "additionalProperties": false,
         "description": "This client's sign-in page design, or null to use the realm's."
+      },
+      "ServiceAccountList": {
+        "type": "object",
+        "properties": {
+          "serviceAccounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceAccount"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Matches before limit and offset."
+          }
+        },
+        "required": [
+          "serviceAccounts",
+          "total"
+        ]
+      },
+      "ServiceAccount": {
+        "type": "object",
+        "properties": {
+          "client": {
+            "$ref": "#/components/schemas/Client"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What it may ask for. Empty means it cannot get a token."
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ]
+            },
+            "description": "The roles its token carries."
+          }
+        },
+        "required": [
+          "client",
+          "scopes",
+          "roles"
+        ]
       },
       "ClientSummary": {
         "type": "object",
@@ -3259,6 +3198,20 @@
             "description": "`oidc` is OpenID Connect; `oauth2` is plain OAuth 2.0.",
             "name": "protocol",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "application",
+                "service"
+              ],
+              "description": "`service` is a machine: a confidential client that only uses `client_credentials`. `application` is every other client. Omit for both."
+            },
+            "required": false,
+            "description": "`service` is a machine: a confidential client that only uses `client_credentials`. `application` is every other client. Omit for both.",
+            "name": "kind",
+            "in": "query"
           }
         ],
         "responses": {
@@ -3399,6 +3352,123 @@
         }
       }
     },
+    "/api/realms/{realm}/service-accounts": {
+      "get": {
+        "operationId": "listServiceAccounts",
+        "tags": [
+          "Clients"
+        ],
+        "summary": "List service accounts in a realm",
+        "description": "The clients that are machines (confidential, `client_credentials` only), with what each may do. They are ordinary clients: create, change, rotate and delete them through the client endpoints.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+              "example": "acme-production",
+              "description": "URL slug used in the issuer. Immutable after creation."
+            },
+            "required": true,
+            "description": "URL slug used in the issuer. Immutable after creation.",
+            "name": "realm",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "Items per page."
+            },
+            "required": false,
+            "description": "Items per page.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "default": 0,
+              "description": "Items to skip."
+            },
+            "required": false,
+            "description": "Items to skip.",
+            "name": "offset",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "description": "Matches part of the client ID or name."
+            },
+            "required": false,
+            "description": "Matches part of the client ID or name.",
+            "name": "search",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "enabled",
+                "disabled"
+              ]
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Service accounts, newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceAccountList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The access token is missing, invalid, or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body, parameters, or resulting state is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/realms/{realm}/clients/summary": {
       "get": {
         "operationId": "getClientSummary",
@@ -3418,6 +3488,20 @@
             "description": "URL slug used in the issuer. Immutable after creation.",
             "name": "realm",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "application",
+                "service"
+              ],
+              "description": "`service` is a machine: a confidential client that only uses `client_credentials`. `application` is every other client. Omit for both."
+            },
+            "required": false,
+            "description": "`service` is a machine: a confidential client that only uses `client_credentials`. `application` is every other client. Omit for both.",
+            "name": "kind",
+            "in": "query"
           }
         ],
         "responses": {

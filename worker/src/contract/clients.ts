@@ -3,9 +3,12 @@ import {
   ClientListQuerySchema,
   ClientListSchema,
   ClientSchema,
+  ClientSummaryQuerySchema,
   ClientSummarySchema,
   ClientWithSecretSchema,
   CreateClientSchema,
+  ServiceAccountListQuerySchema,
+  ServiceAccountListSchema,
   ServiceScopesSchema,
   UpdateClientSchema,
 } from "../schemas/client";
@@ -37,10 +40,26 @@ export const getClientSummaryRoute = createRoute({
   operationId: "getClientSummary",
   tags,
   summary: "Count clients",
-  request: { params: realmParams },
+  request: { params: realmParams, query: ClientSummaryQuerySchema },
   responses: {
     ...adminResponses,
     200: { description: "Counts for the whole realm.", ...json(ClientSummarySchema) },
+    404: notFoundResponse,
+  },
+});
+
+export const listServiceAccountsRoute = createRoute({
+  method: "get",
+  path: "/api/realms/{realm}/service-accounts",
+  operationId: "listServiceAccounts",
+  tags,
+  summary: "List service accounts in a realm",
+  description:
+    "The clients that are machines (confidential, `client_credentials` only), with what each may do. They are ordinary clients: create, change, rotate and delete them through the client endpoints.",
+  request: { params: realmParams, query: ServiceAccountListQuerySchema },
+  responses: {
+    ...adminResponses,
+    200: { description: "Service accounts, newest first.", ...json(ServiceAccountListSchema) },
     404: notFoundResponse,
   },
 });

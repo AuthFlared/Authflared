@@ -3,7 +3,8 @@ import { Bot, KeyRound, Pencil, Plus, Power, ShieldCheck, Trash2 } from "lucide-
 import { ClientForm } from "./ClientForm";
 import { ClientRolesForm } from "@/features/roles/RolePickerDialogs";
 import { ServiceAccessForm } from "./ServiceAccessForm";
-import { hasServiceAccess, isServiceClient } from "./serviceAccess";
+import { RotateSecretDialog } from "./RotateSecretDialog";
+import { hasServiceAccess } from "./serviceAccess";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Dialog } from "@/components/Dialog";
 import { useRealm } from "@/features/realms/realm";
@@ -17,7 +18,6 @@ import {
   PageStats,
   RowActions,
   SearchField,
-  SecretBox,
   SelectField,
   StatusPill,
   TextButton,
@@ -31,8 +31,7 @@ const PROTOCOL_FILTERS = [
   { label: "OAuth 2.0", value: "oauth2" as const },
 ];
 export const protocolLabel = (protocol: Client["protocol"]) => (protocol === "oidc" ? "OpenID Connect" : "OAuth 2.0");
-const typeLabel = (client: Client) =>
-  isServiceClient(client) ? "Service" : client.type === "confidential" ? "Confidential" : "Public";
+const typeLabel = (client: Client) => (client.type === "confidential" ? "Confidential" : "Public");
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "2-digit" });
 const formatCount = (value: number) => value.toLocaleString("en-US");
@@ -44,7 +43,6 @@ type Dialog =
   | { kind: "service"; client: Client }
   | { kind: "remove"; client: Client }
   | { kind: "rotate"; client: Client }
-  | { kind: "secret"; client: Client; secret: string }
   | null;
 
 export function ClientsPage({
@@ -80,7 +78,7 @@ export function ClientsPage({
     <>
       <PageHeading
         title="Clients"
-        description="Manage applications that authenticate with this realm."
+        description="Applications people sign in to. Machines are under Service accounts."
         action={
           <Button icon={<Plus size={16} />} onClick={() => setDialog({ kind: "add" })}>
             Register client
@@ -173,14 +171,12 @@ export function ClientsPage({
                           <Pencil size={15} />
                         </IconButton>
                         <IconButton
-                          label={
-                            isServiceClient(client) ? `Service access for ${client.name}` : `Who can use ${client.name}`
-                          }
+                          label={`Who can use ${client.name}`}
                           onClick={() => setDialog({ kind: "access", client })}
                         >
                           <ShieldCheck size={15} />
                         </IconButton>
-                        {hasServiceAccess(client) && !isServiceClient(client) ? (
+                        {hasServiceAccess(client) ? (
                           // An application that also acts as itself: people use it, and it has service access of its own.
                           <IconButton
                             label={`Service access for ${client.name}`}
@@ -252,7 +248,7 @@ export function ClientsPage({
           />
         </Dialog>
       )}
-      {((dialog?.kind === "access" && isServiceClient(dialog.client)) || dialog?.kind === "service") && (
+      {dialog?.kind === "service" && (
         <Dialog title={`Service access for ${dialog.client.name}`} onClose={() => setDialog(null)}>
           <ServiceAccessForm
             realm={realm.id}
@@ -265,7 +261,7 @@ export function ClientsPage({
           />
         </Dialog>
       )}
-      {dialog?.kind === "access" && !isServiceClient(dialog.client) && (
+      {dialog?.kind === "access" && (
         <Dialog title={`Who can use ${dialog.client.name}`} onClose={() => setDialog(null)}>
           <ClientRolesForm
             realm={realm.id}
@@ -294,36 +290,11 @@ export function ClientsPage({
         </ConfirmDialog>
       )}
       {dialog?.kind === "rotate" && (
-        <ConfirmDialog
-          title={`Rotate secret for ${dialog.client.name}?`}
-          confirmLabel="Rotate secret"
+        <RotateSecretDialog
+          client={dialog.client}
+          onRotate={() => rotateSecret(dialog.client.id)}
           onClose={() => setDialog(null)}
-          onConfirm={async () => {
-            const result = await rotateSecret(dialog.client.id);
-            // Closing the confirm dialog and opening the reveal dialog happen together, so the secret is never lost between them.
-            if (result.ok && result.value.secret)
-              setTimeout(
-                () => setDialog({ kind: "secret", client: result.value.client, secret: result.value.secret! }),
-                0,
-              );
-            return result;
-          }}
-        >
-          The current secret stops working immediately. Update every application that uses it with the new secret.
-        </ConfirmDialog>
-      )}
-      {dialog?.kind === "secret" && (
-        <Dialog title="New client secret" onClose={() => setDialog(null)}>
-          <div className="dialog-form">
-            <p className="form-success" role="status">
-              Secret rotated for {dialog.client.name}.
-            </p>
-            <SecretBox label="Client secret" value={dialog.secret} note="Copy it now. It won't be shown again." warn />
-            <div className="dialog-actions">
-              <Button onClick={() => setDialog(null)}>Done</Button>
-            </div>
-          </div>
-        </Dialog>
+        />
       )}
     </>
   );

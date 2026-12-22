@@ -1,7 +1,14 @@
 import { count, desc, eq, sql } from "drizzle-orm";
 import { generateSecret, sha256Hex, timingSafeEqual } from "../lib/secret";
 import { ClientBrandingSchema } from "../schemas/client";
-import type { Client, ClientListFilter, ClientSummary, CreateClient, UpdateClient } from "../schemas/client";
+import type {
+  Client,
+  ClientKind,
+  ClientListFilter,
+  ClientSummary,
+  CreateClient,
+  UpdateClient,
+} from "../schemas/client";
 import { clients } from "./schema";
 import { ScopedRepository } from "./scoped";
 import { defined, isUniqueViolation, isoFromSeconds } from "./sql";
@@ -42,6 +49,20 @@ const toClient = (row: ClientRow): Client => ({
   createdAt: isoFromSeconds(row.createdAt),
   updatedAt: isoFromSeconds(row.updatedAt),
 });
+
+function parseScopes(raw: string | null | undefined): string[] {
+  try {
+    const value = JSON.parse(raw ?? "[]");
+    return Array.isArray(value) ? value.filter((scope): scope is string => typeof scope === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The SQL form of isServiceClient (domain/client-rules.ts). */
+const IS_SERVICE = sql`(${clients.type} = 'confidential' AND json_array_length(${clients.grantTypes}) = 1 AND json_extract(${clients.grantTypes}, '$[0]') = 'client_credentials')`;
+const ofKind = (kind: ClientKind | undefined) =>
+  kind === undefined ? undefined : kind === "service" ? IS_SERVICE : sql`NOT ${IS_SERVICE}`;
 
 /** The design as stored: JSON text, or null for "use the realm's". `undefined` means "not part of this change". */
 const brandingText = (branding: CreateClient["branding"] | undefined) =>
@@ -86,12 +107,7 @@ export class ClientRepository extends ScopedRepository {
       .select({ serviceScopes: clients.serviceScopes })
       .from(clients)
       .where(this.inRealm(clients, eq(clients.id, id)));
-    try {
-      const value = JSON.parse(row?.serviceScopes ?? "[]");
-      return Array.isArray(value) ? value.filter((scope): scope is string => typeof scope === "string") : [];
-    } catch {
-      return [];
-    }
+    return parseScopes(row?.serviceScopes);
   }
 
   /** Replaces the client's allow-list for the client_credentials grant. False when there is no such client. */
@@ -136,7 +152,26 @@ export class ClientRepository extends ScopedRepository {
     return { clients: rows.map(toClient), total: counted?.total ?? 0 };
   }
 
-  async summary(): Promise<ClientSummary> {
+  /** The machines of this realm, with the scopes each may ask for. */
+  async listServiceAccounts(
+    filter: Pick<ClientListFilter, "search" | "status" | "limit" | "offset">,
+  ): Promise<{ accounts: { client: Client; scopes: string[] }[]; total: number }> {
+    const where = this.filter({ ...filter, kind: "service" });
+    const rows = await this.orm
+      .select()
+      .from(clients)
+      .where(where)
+      .orderBy(desc(clients.createdAt), desc(clients.id))
+      .limit(filter.limit)
+      .offset(filter.offset);
+    const [counted] = await this.orm.select({ total: count() }).from(clients).where(where);
+    return {
+      accounts: rows.map((row) => ({ client: toClient(row), scopes: parseScopes(row.serviceScopes) })),
+      total: counted?.total ?? 0,
+    };
+  }
+
+  async summary(kind?: ClientKind): Promise<ClientSummary> {
     const [row] = await this.orm
       .select({
         total: count(),
@@ -146,7 +181,7 @@ export class ClientRepository extends ScopedRepository {
         confidential: sql<number>`COALESCE(SUM(${clients.type} = 'confidential'), 0)`,
       })
       .from(clients)
-      .where(this.inRealm(clients));
+      .where(this.inRealm(clients, ofKind(kind)));
     return row ?? { total: 0, enabled: 0, disabled: 0, oidc: 0, confidential: 0 };
   }
 
@@ -206,10 +241,11 @@ export class ClientRepository extends ScopedRepository {
   }
 
   // `instr` rather than LIKE: D1 rejects LIKE patterns over 50 bytes, and instr needs no escaping of % and _.
-  private filter(filter: Pick<ClientListFilter, "search" | "status" | "protocol">) {
+  private filter(filter: Pick<ClientListFilter, "search" | "status" | "protocol" | "kind">) {
     const term = filter.search?.trim().toLowerCase();
     return this.inRealm(
       clients,
+      ofKind(filter.kind),
       filter.status ? eq(clients.status, filter.status) : undefined,
       filter.protocol ? eq(clients.protocol, filter.protocol) : undefined,
       term ? sql`(instr(${clients.clientId}, ${term}) > 0 OR instr(lower(${clients.name}), ${term}) > 0)` : undefined,

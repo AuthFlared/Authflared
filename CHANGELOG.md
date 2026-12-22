@@ -19,15 +19,23 @@ First public preview. Authflared is pre-release and has not had an independent s
 - The API reference at `/api/docs` runs its CDN script only if the content matches a pinned hash, under a
   Content-Security-Policy.
 - Disabling a person revokes their refresh tokens, so enabling them again does not revive old sign-ins.
+- A service account can no longer be mistaken for a person: a client ID that looks like a user ID (a UUID) is refused, an
+  existing client with one gets no `client_credentials` token, and service tokens carry `"subject_type": "service"`.
+- A public client's refresh tokens always rotate, even in a realm with `refreshTokenRotation` off.
 - Answers from identity providers are cut off at the size limit while reading, and the time limit covers the whole answer.
 
 ### Removed
 
+- Realm settings that were accepted but did nothing: `allowedEmailDomains`, `allowRegistration`, `emailProvider`, `emailFrom`,
+  `emailSettings` and `settings`, and the `passkey` and `social` sign-in methods. Sending one is now a 422.
 - Console screens and controls that did nothing: the Webhooks and API keys pages, and the self-service registration and email
   provider settings. The Worker never used them. Email is set up with `MAIL_FROM` (see the README's Password reset section).
 
 ### Added
 
+- Service accounts page in the console, and `GET /api/realms/{realm}/service-accounts`: the machines of a realm with their
+  scopes and roles. The Clients page now lists applications only, and the client list and counts take `kind`.
+- Discovery lists the `client_credentials` grant.
 - `POST /realms/{realm}/permissions/resolve` also takes `{ "user": "<sub>" }`: that active person's current roles and their
   permissions (404 for anyone unknown, not active, or of another realm).
 - The console shows Service access for any confidential client with the `client_credentials` grant, including applications

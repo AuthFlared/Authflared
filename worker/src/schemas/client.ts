@@ -11,7 +11,7 @@ import {
   MAX_URL_LENGTH,
   MODES,
 } from "../domain/client-branding";
-import { isValidRedirectUri } from "../domain/client-rules";
+import { isValidRedirectUri, looksLikeUserId } from "../domain/client-rules";
 import { PaginationQuerySchema, TotalSchema } from "./pagination";
 
 const ClientId = z
@@ -20,6 +20,7 @@ const ClientId = z
     /^[a-z0-9][a-z0-9-]{1,98}[a-z0-9]$/,
     "Use 3 to 100 lowercase letters, numbers, or hyphens, not starting or ending with a hyphen.",
   )
+  .refine((value) => !looksLikeUserId(value), "A client ID cannot look like a user ID (a UUID).")
   .openapi({
     example: "acme-dashboard-web",
     description: "The OAuth client_id. Unique within the realm and immutable.",
@@ -34,6 +35,10 @@ const ClientType = z.enum(["confidential", "public"]).openapi({
     "Confidential clients keep a secret on a server. Public clients (SPAs, mobile apps) cannot, and must use PKCE.",
 });
 const Status = z.enum(["enabled", "disabled"]);
+const ClientKind = z.enum(["application", "service"]).openapi({
+  description:
+    "`service` is a machine: a confidential client that only uses `client_credentials`. `application` is every other client. Omit for both.",
+});
 const GrantType = z.enum(["authorization_code", "refresh_token", "client_credentials"]);
 const RedirectUri = z
   .string()
@@ -154,7 +159,10 @@ export const ClientListQuerySchema = PaginationQuerySchema.extend({
   search: z.string().trim().max(40).optional().openapi({ description: "Matches part of the client ID or name." }),
   status: Status.optional(),
   protocol: Protocol.optional(),
+  kind: ClientKind.optional(),
 });
+
+export const ClientSummaryQuerySchema = z.object({ kind: ClientKind.optional() });
 
 export const ClientListSchema = z.object({ clients: z.array(ClientSchema), total: TotalSchema }).openapi("ClientList");
 
@@ -172,10 +180,12 @@ export type Client = z.infer<typeof ClientSchema>;
 export type CreateClient = z.infer<typeof CreateClientSchema>;
 export type UpdateClient = z.infer<typeof UpdateClientSchema>;
 export type ClientSummary = z.infer<typeof ClientSummarySchema>;
+export type ClientKind = z.infer<typeof ClientKind>;
 export type ClientListFilter = {
   search?: string;
   status?: Client["status"];
   protocol?: Client["protocol"];
+  kind?: ClientKind;
   limit: number;
   offset: number;
 };
@@ -187,3 +197,22 @@ export const ServiceScopesSchema = z
     description:
       "What a confidential client may ask for with the client_credentials grant. Only names Authflared knows are accepted (service scopes in a normal realm, the admin scope in master). Empty means the grant yields nothing.",
   });
+
+export const ServiceAccountListQuerySchema = PaginationQuerySchema.extend({
+  search: ClientListQuerySchema.shape.search,
+  status: Status.optional(),
+});
+
+export const ServiceAccountSchema = z
+  .object({
+    client: ClientSchema,
+    scopes: z.array(z.string()).openapi({ description: "What it may ask for. Empty means it cannot get a token." }),
+    roles: z
+      .array(z.object({ id: z.uuid(), name: z.string() }))
+      .openapi({ description: "The roles its token carries." }),
+  })
+  .openapi("ServiceAccount");
+
+export const ServiceAccountListSchema = z
+  .object({ serviceAccounts: z.array(ServiceAccountSchema), total: TotalSchema })
+  .openapi("ServiceAccountList");

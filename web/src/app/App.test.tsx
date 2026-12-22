@@ -826,8 +826,8 @@ it("enforces the grant type rules in the form", async () => {
   expect(dialog.getByText("Choose at least one grant type.")).toBeInTheDocument();
   fireEvent.click(dialog.getByLabelText(/Client credentials/));
   fireEvent.click(dialog.getByRole("button", { name: "Register client" }));
-  expect(await dialog.findByText("Client secret")).toBeInTheDocument();
-  expect(clientCalls(fake, "POST")[0].body).toMatchObject({ grantTypes: ["client_credentials"], redirectUris: [] });
+  expect(dialog.getByText(/For a machine, create a service account/)).toBeInTheDocument();
+  expect(clientCalls(fake, "POST")).toHaveLength(0);
 });
 
 it("edits a client, but not its ID, protocol, or type", async () => {

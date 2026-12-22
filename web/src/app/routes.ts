@@ -1,6 +1,7 @@
 export type Page =
   | "Overview"
   | "Clients"
+  | "Service accounts"
   | "Users"
   | "Audit log"
   | "Roles"
@@ -12,6 +13,7 @@ export type Page =
 export const pagePaths: Record<Page, string> = {
   Overview: "/",
   Clients: "/clients",
+  "Service accounts": "/service-accounts",
   Users: "/users",
   "Audit log": "/audit-log",
   Settings: "/settings",

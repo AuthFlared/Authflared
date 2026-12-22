@@ -202,6 +202,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/realms/{realm}/service-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List service accounts in a realm
+         * @description The clients that are machines (confidential, `client_credentials` only), with what each may do. They are ordinary clients: create, change, rotate and delete them through the client endpoints.
+         */
+        get: operations["listServiceAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/realms/{realm}/clients/summary": {
         parameters: {
             query?: never;
@@ -752,12 +772,9 @@ export interface components {
             accentColor: string | null;
             branding: components["schemas"]["RealmBranding"];
             requireMfa: boolean;
-            allowRegistration: boolean;
             passwordMinLength: number;
             /** @description Extra ways to sign in. `email_otp` adds "Email me a sign-in code" to the sign-in page; it needs email sending to be set up. Passwords always work. */
-            loginMethods: ("password" | "passkey" | "social" | "email_otp")[];
-            /** @description Empty means any domain. */
-            allowedEmailDomains: string[];
+            loginMethods: ("password" | "email_otp")[];
             /** @description Seconds. */
             sessionIdleTimeout: number;
             /** @description Seconds. */
@@ -766,16 +783,8 @@ export interface components {
             accessTokenTtl: number;
             /** @description Seconds. */
             refreshTokenTtl: number;
+            /** @description Applies to confidential clients. A public client's refresh tokens always rotate. */
             refreshTokenRotation: boolean;
-            /** @enum {string} */
-            emailProvider: "none" | "resend" | "ses" | "smtp";
-            emailFrom: string | null;
-            emailSettings: {
-                [key: string]: unknown;
-            };
-            settings: {
-                [key: string]: unknown;
-            };
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -813,12 +822,9 @@ export interface components {
             accentColor?: string | null;
             branding?: components["schemas"]["RealmBranding"];
             requireMfa?: boolean;
-            allowRegistration?: boolean;
             passwordMinLength?: number;
             /** @description Extra ways to sign in. `email_otp` adds "Email me a sign-in code" to the sign-in page; it needs email sending to be set up. Passwords always work. */
-            loginMethods?: ("password" | "passkey" | "social" | "email_otp")[];
-            /** @description Empty means any domain. */
-            allowedEmailDomains?: string[];
+            loginMethods?: ("password" | "email_otp")[];
             /** @description Seconds. */
             sessionIdleTimeout?: number;
             /** @description Seconds. */
@@ -827,16 +833,8 @@ export interface components {
             accessTokenTtl?: number;
             /** @description Seconds. */
             refreshTokenTtl?: number;
+            /** @description Applies to confidential clients. A public client's refresh tokens always rotate. */
             refreshTokenRotation?: boolean;
-            /** @enum {string} */
-            emailProvider?: "none" | "resend" | "ses" | "smtp";
-            emailFrom?: string | null;
-            emailSettings?: {
-                [key: string]: unknown;
-            };
-            settings?: {
-                [key: string]: unknown;
-            };
         };
         UpdateRealm: {
             /** @example Production realm */
@@ -848,12 +846,9 @@ export interface components {
             accentColor?: string | null;
             branding?: components["schemas"]["RealmBranding"];
             requireMfa?: boolean;
-            allowRegistration?: boolean;
             passwordMinLength?: number;
             /** @description Extra ways to sign in. `email_otp` adds "Email me a sign-in code" to the sign-in page; it needs email sending to be set up. Passwords always work. */
-            loginMethods?: ("password" | "passkey" | "social" | "email_otp")[];
-            /** @description Empty means any domain. */
-            allowedEmailDomains?: string[];
+            loginMethods?: ("password" | "email_otp")[];
             /** @description Seconds. */
             sessionIdleTimeout?: number;
             /** @description Seconds. */
@@ -862,16 +857,8 @@ export interface components {
             accessTokenTtl?: number;
             /** @description Seconds. */
             refreshTokenTtl?: number;
+            /** @description Applies to confidential clients. A public client's refresh tokens always rotate. */
             refreshTokenRotation?: boolean;
-            /** @enum {string} */
-            emailProvider?: "none" | "resend" | "ses" | "smtp";
-            emailFrom?: string | null;
-            emailSettings?: {
-                [key: string]: unknown;
-            };
-            settings?: {
-                [key: string]: unknown;
-            };
         };
         UserList: {
             users: components["schemas"]["User"][];
@@ -991,6 +978,22 @@ export interface components {
             heroHeadline?: string;
             heroTagline?: string;
         } | null;
+        ServiceAccountList: {
+            serviceAccounts: components["schemas"]["ServiceAccount"][];
+            /** @description Matches before limit and offset. */
+            total: number;
+        };
+        ServiceAccount: {
+            client: components["schemas"]["Client"];
+            /** @description What it may ask for. Empty means it cannot get a token. */
+            scopes: string[];
+            /** @description The roles its token carries. */
+            roles: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            }[];
+        };
         ClientSummary: {
             total: number;
             enabled: number;
@@ -2168,6 +2171,8 @@ export interface operations {
                 status?: "enabled" | "disabled";
                 /** @description `oidc` is OpenID Connect; `oauth2` is plain OAuth 2.0. */
                 protocol?: "oidc" | "oauth2";
+                /** @description `service` is a machine: a confidential client that only uses `client_credentials`. `application` is every other client. Omit for both. */
+                kind?: "application" | "service";
             };
             header?: never;
             path: {
@@ -2288,9 +2293,70 @@ export interface operations {
             };
         };
     };
+    listServiceAccounts: {
+        parameters: {
+            query?: {
+                /** @description Items per page. */
+                limit?: number;
+                /** @description Items to skip. */
+                offset?: number | null;
+                /** @description Matches part of the client ID or name. */
+                search?: string;
+                status?: "enabled" | "disabled";
+            };
+            header?: never;
+            path: {
+                /** @description URL slug used in the issuer. Immutable after creation. */
+                realm: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Service accounts, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceAccountList"];
+                };
+            };
+            /** @description The access token is missing, invalid, or expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The resource does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The request body, parameters, or resulting state is invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getClientSummary: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description `service` is a machine: a confidential client that only uses `client_credentials`. `application` is every other client. Omit for both. */
+                kind?: "application" | "service";
+            };
             header?: never;
             path: {
                 /** @description URL slug used in the issuer. Immutable after creation. */

@@ -653,6 +653,28 @@ describe("POST /oauth/token: refresh_token", () => {
     }
   });
 
+  it("still rotates a public client's token with rotation off, and a replay ends the sign-in", async () => {
+    const { env } = await setup({ realm: { refreshTokenRotation: false } });
+    const redirect = "http://localhost:8765/callback";
+    const { code, verifier } = await getCode(env, { client: "cli-app", redirect });
+    const tokens = await json(
+      await token(env, {
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: redirect,
+        code_verifier: verifier!,
+        client_id: "cli-app",
+      }),
+    );
+    const again = (value: string) =>
+      token(env, { grant_type: "refresh_token", refresh_token: value, client_id: "cli-app" });
+    const next = await json(await again(tokens.refresh_token));
+    expect(next.refresh_token).toBeTruthy();
+    expect(next.refresh_token).not.toBe(tokens.refresh_token);
+    expect((await again(tokens.refresh_token)).status).toBe(400);
+    expect((await again(next.refresh_token)).status).toBe(400);
+  });
+
   it("can narrow the scope but never widen it", async () => {
     const { env, secret, tokens } = await first();
     const narrowed = await json(await refresh(env, secret, tokens.refresh_token, { scope: "openid" }));

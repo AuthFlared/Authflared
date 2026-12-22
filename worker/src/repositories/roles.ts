@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import type { CreateRole, Role, RoleListFilter, UpdateRole } from "../schemas/role";
 import { applicationRoles, clientRoles, rolePermissions, roles, userRoles } from "./schema";
 import { ScopedRepository } from "./scoped";
@@ -225,6 +225,24 @@ export class RoleRepository extends ScopedRepository {
       .where(this.inRealm(clientRoles, eq(clientRoles.clientRef, clientRef)))
       .orderBy(asc(roles.name));
     return rows.map((row) => toRole(row.role));
+  }
+
+  /** The same for many clients at once, by client row id. One bound value however many ids: D1 allows 100 per statement. */
+  async rolesOfClients(clientRefs: string[]): Promise<Map<string, Role[]>> {
+    const rows = await this.orm
+      .select({ clientRef: clientRoles.clientRef, role: roles })
+      .from(clientRoles)
+      .innerJoin(roles, and(eq(roles.id, clientRoles.roleId), eq(roles.realmId, clientRoles.realmId)))
+      .where(
+        this.inRealm(
+          clientRoles,
+          sql`${clientRoles.clientRef} IN (SELECT value FROM json_each(${JSON.stringify(clientRefs)}))`,
+        ),
+      )
+      .orderBy(asc(roles.name));
+    const byClient = new Map<string, Role[]>();
+    for (const row of rows) byClient.set(row.clientRef, [...(byClient.get(row.clientRef) ?? []), toRole(row.role)]);
+    return byClient;
   }
 
   /** Replaces the whole list in one batch. Throws UnknownRoleError if any id is not a role of this realm. */

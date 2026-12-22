@@ -39,12 +39,14 @@ function stubApi() {
   return { fake, role, service, webService };
 }
 
-async function openClients() {
+async function openPage(name: RegExp) {
   render(<App />);
   await screen.findByRole("button", { name: /acme-production/ });
   const nav = within(screen.getAllByRole("navigation", { name: "Main navigation" })[0]);
-  fireEvent.click(nav.getByRole("button", { name: /^Clients/ }));
+  fireEvent.click(nav.getByRole("button", { name }));
 }
+const openClients = () => openPage(/^Clients/);
+const openServiceAccounts = () => openPage(/^Service accounts/);
 
 afterEach(() => {
   cleanup();
@@ -53,16 +55,24 @@ afterEach(() => {
   window.history.replaceState({}, "", "/");
 });
 
-it("labels a client_credentials-only client as a Service and an application as Confidential", async () => {
+it("lists applications, not machines, under Clients", async () => {
   stubApi();
   await openClients();
-  expect(await screen.findByRole("row", { name: /billing worker/ })).toHaveTextContent("Service");
-  expect(screen.getByRole("row", { name: /acme-dashboard/ })).toHaveTextContent("Confidential");
+  expect(await screen.findByRole("row", { name: /acme-dashboard/ })).toHaveTextContent("Confidential");
+  expect(screen.queryByRole("row", { name: /billing worker/ })).not.toBeInTheDocument();
+});
+
+it("lists machines, not applications, under Service accounts", async () => {
+  stubApi();
+  await openServiceAccounts();
+  expect(await screen.findByRole("row", { name: /billing worker/ })).toBeInTheDocument();
+  expect(screen.queryByRole("row", { name: /acme-dashboard|reports app/ })).not.toBeInTheDocument();
+  expect(window.location.pathname).toBe("/service-accounts");
 });
 
 it("gives a service client scopes and roles instead of 'who can use'", async () => {
   const { fake, role, service } = stubApi();
-  await openClients();
+  await openServiceAccounts();
   const row = await screen.findByRole("row", { name: /billing worker/ });
   expect(within(row).queryByRole("button", { name: /^Who can use / })).not.toBeInTheDocument();
   fireEvent.click(within(row).getByRole("button", { name: "Service access for billing worker" }));
@@ -81,11 +91,14 @@ it("gives a service client scopes and roles instead of 'who can use'", async () 
   expect(fake.calls.some((c) => c.method === "PUT" && c.path.endsWith(`/${service.id}/roles`))).toBe(false);
   expect(fake.serviceRoleIdsOf(service.id)).toEqual([role.id]);
   expect(fake.clientRoleIdsOf(service.id)).toEqual([]);
+  // The list shows what it may now do.
+  await waitFor(() => expect(screen.getByRole("row", { name: /billing worker/ })).toHaveTextContent("comms-send"));
+  expect(screen.getByRole("row", { name: /billing worker/ })).toHaveTextContent("permissions:read");
 });
 
 it("sends only what changed", async () => {
   const { fake } = stubApi();
-  await openClients();
+  await openServiceAccounts();
   fireEvent.click(await screen.findByRole("button", { name: "Service access for billing worker" }));
   const dialog = within(await screen.findByRole("dialog", { name: "Service access for billing worker" }));
   fireEvent.click(await dialog.findByRole("checkbox", { name: /Read permissions/ }));
@@ -97,7 +110,7 @@ it("sends only what changed", async () => {
 
 it("offers only the scopes that exist in this realm (no admin scope outside master)", async () => {
   stubApi();
-  await openClients();
+  await openServiceAccounts();
   fireEvent.click(await screen.findByRole("button", { name: "Service access for billing worker" }));
   const dialog = within(await screen.findByRole("dialog", { name: "Service access for billing worker" }));
   expect(await dialog.findByRole("checkbox", { name: /Invite users/ })).toBeInTheDocument();
@@ -127,4 +140,58 @@ it("offers no service access to an application without client_credentials", asyn
   await openClients();
   const row = await screen.findByRole("row", { name: /acme-dashboard/ });
   expect(within(row).queryByRole("button", { name: /^Service access for / })).not.toBeInTheDocument();
+});
+
+it("creates a service account, shows its secret once, and goes on to its access", async () => {
+  const { fake } = stubApi();
+  await openServiceAccounts();
+  fireEvent.click(await screen.findByRole("button", { name: "Create service account" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Create a service account" }));
+  fireEvent.change(dialog.getByRole("textbox", { name: "Name" }), { target: { value: "Nightly job" } });
+  expect(dialog.getByRole("textbox", { name: "Client ID" })).toHaveValue("nightly-job");
+  fireEvent.click(dialog.getByRole("button", { name: "Create service account" }));
+  expect(await dialog.findByText(/^afs_/)).toBeInTheDocument();
+  expect(fake.calls.find((c) => c.method === "POST" && c.path.endsWith("/clients"))?.body).toEqual({
+    clientId: "nightly-job",
+    name: "Nightly job",
+    type: "confidential",
+    grantTypes: ["client_credentials"],
+  });
+  fireEvent.click(dialog.getByRole("button", { name: "Set access" }));
+  expect(await screen.findByRole("dialog", { name: "Service access for Nightly job" })).toBeInTheDocument();
+  expect(screen.queryByText(/^afs_/)).not.toBeInTheDocument();
+});
+
+it("rotates a service account's secret and shows the new one", async () => {
+  stubApi();
+  await openServiceAccounts();
+  fireEvent.click(await screen.findByRole("button", { name: "Rotate secret for billing worker" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Rotate secret" }));
+  expect(await screen.findByText(/^afs_/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Done" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+});
+
+it("disables and deletes a service account", async () => {
+  const { fake, service } = stubApi();
+  await openServiceAccounts();
+  fireEvent.click(await screen.findByRole("button", { name: "Disable billing worker" }));
+  expect(await screen.findByRole("button", { name: "Enable billing worker" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Delete billing worker" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Delete service account" }));
+  expect(await screen.findByText("No service accounts in acme-production yet.")).toBeInTheDocument();
+  expect(fake.clients.some((client) => client.id === service.id)).toBe(false);
+});
+
+it("points someone registering a machine as an application to Service accounts", async () => {
+  const { fake } = stubApi();
+  await openClients();
+  fireEvent.click(await screen.findByRole("button", { name: "Register client" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Register a client" }));
+  fireEvent.change(dialog.getByRole("textbox", { name: "Client name" }), { target: { value: "Job" } });
+  for (const name of [/^Authorization code/, /^Refresh token/, /^Client credentials/])
+    fireEvent.click(dialog.getByRole("checkbox", { name }));
+  fireEvent.click(dialog.getByRole("button", { name: "Register client" }));
+  expect(await dialog.findByText(/create a service account/)).toBeInTheDocument();
+  expect(fake.calls.some((c) => c.method === "POST")).toBe(false);
 });

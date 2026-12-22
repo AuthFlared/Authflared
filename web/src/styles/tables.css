@@ -116,6 +116,17 @@ table {
 table.clients-table {
   min-width: 720px;
 }
+table.service-accounts-table {
+  min-width: 860px;
+}
+.service-accounts-table td:nth-child(3) {
+  white-space: normal;
+}
+.service-accounts-table th:last-child,
+.service-accounts-table td:last-child {
+  width: 118px;
+  text-align: right;
+}
 table.users-table {
   min-width: 720px;
 }

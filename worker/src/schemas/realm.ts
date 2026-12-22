@@ -8,6 +8,7 @@ import {
   MAX_URL_LENGTH,
   MODES,
 } from "../domain/client-branding";
+import { LOGIN_METHODS } from "../domain/login-methods";
 import { PaginationQuerySchema, TotalSchema } from "./pagination";
 
 // 3 to 63 characters: lowercase letters, numbers, and hyphens, not starting or ending with a hyphen.
@@ -21,8 +22,7 @@ export const RealmNameSchema = z
   .openapi({ example: "acme-production", description: "URL slug used in the issuer. Immutable after creation." });
 
 const Status = z.enum(["active", "disabled"]);
-const EmailProvider = z.enum(["none", "resend", "ses", "smtp"]);
-const LoginMethod = z.enum(["password", "passkey", "social", "email_otp"]);
+const LoginMethod = z.enum(LOGIN_METHODS);
 const Hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a #rrggbb color.");
 const Seconds = (min: number, max: number) => z.number().int().min(min).max(max);
 
@@ -64,22 +64,18 @@ const writable = {
     description: "The default sign-in page design for this realm. Null is the plain centered card.",
   }),
   requireMfa: z.boolean(),
-  allowRegistration: z.boolean(),
   passwordMinLength: Seconds(8, 128),
   loginMethods: z.array(LoginMethod).min(1).openapi({
     description:
       'Extra ways to sign in. `email_otp` adds "Email me a sign-in code" to the sign-in page; it needs email sending to be set up. Passwords always work.',
   }),
-  allowedEmailDomains: z.array(z.string().min(3).max(253)).max(100).openapi({ description: "Empty means any domain." }),
   sessionIdleTimeout: Seconds(60, 2_592_000).openapi({ description: "Seconds." }),
   sessionMaxLifetime: Seconds(300, 7_776_000).openapi({ description: "Seconds." }),
   accessTokenTtl: Seconds(60, 86_400).openapi({ description: "Seconds." }),
   refreshTokenTtl: Seconds(300, 31_536_000).openapi({ description: "Seconds." }),
-  refreshTokenRotation: z.boolean(),
-  emailProvider: EmailProvider,
-  emailFrom: z.string().max(200).nullable(),
-  emailSettings: z.record(z.string(), z.unknown()),
-  settings: z.record(z.string(), z.unknown()),
+  refreshTokenRotation: z.boolean().openapi({
+    description: "Applies to confidential clients. A public client's refresh tokens always rotate.",
+  }),
 };
 
 export const RealmSchema = z

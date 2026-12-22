@@ -12,7 +12,9 @@ import type { Client, ClientWithSecret, CreateClientInput, UpdateClientInput } f
 
 type Grant = Client["grantTypes"][number];
 
-const CLIENT_ID = /^[a-z0-9][a-z0-9-]{1,98}[a-z0-9]$/;
+export const CLIENT_ID = /^[a-z0-9][a-z0-9-]{1,98}[a-z0-9]$/;
+export const CLIENT_ID_RULE =
+  "Use 3 to 100 lowercase letters, numbers, or hyphens, not starting or ending with a hyphen.";
 const PROTOCOLS: { value: Client["protocol"]; label: string }[] = [
   { value: "oidc", label: "OpenID Connect" },
   { value: "oauth2", label: "OAuth 2.0" },
@@ -65,6 +67,8 @@ function ruleErrors(type: Client["type"], grants: Grant[], redirectUris: string[
     errors.grantTypes = "The refresh token grant needs the authorization code grant.";
   else if (type === "public" && grants.includes("client_credentials"))
     errors.grantTypes = "Public clients cannot use the client credentials grant.";
+  else if (!grants.includes("authorization_code"))
+    errors.grantTypes = "An application needs the authorization code grant. For a machine, create a service account.";
   if (grants.includes("authorization_code") && redirectUris.length === 0)
     errors.redirectUris = "Add at least one redirect URI to use the authorization code grant.";
   if (type === "public" && !requirePkce) errors.requirePkce = "Public clients must require PKCE.";
@@ -112,11 +116,7 @@ export function ClientForm({
   const rules = ruleErrors(type, grants, redirectUris, requirePkce);
   const errors = {
     name: name.trim() ? "" : "Enter a client name.",
-    clientId: !clientId
-      ? "Enter a client ID."
-      : CLIENT_ID.test(clientId)
-        ? ""
-        : "Use 3 to 100 lowercase letters, numbers, or hyphens, not starting or ending with a hyphen.",
+    clientId: !clientId ? "Enter a client ID." : CLIENT_ID.test(clientId) ? "" : CLIENT_ID_RULE,
     grantTypes: rules.grantTypes ?? "",
     redirectUris: rules.redirectUris ?? "",
     requirePkce: rules.requirePkce ?? "",

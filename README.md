@@ -193,7 +193,7 @@ GET  /realms/{realm}/oauth/jwks
 - **Responses** are `{ access_token, token_type, expires_in, scope, refresh_token?, id_token? }` and errors are `{ error, error_description }` as in RFC 6749. Nothing is cacheable, and the endpoint answers CORS preflights so browser apps can use it.
 - **Access tokens** are RS256 JWTs (`typ: at+jwt`) with `iss`, `sub` (the user's id), `aud` and `client_id` (the client's public ID), `scope`, `iat`, `exp`, `jti`. **ID tokens** are issued when the scope includes `openid`, carry the request's `nonce`, and add `name` for `profile` and `email` / `email_verified` for `email`. Lifetimes come from the realm's `accessTokenTtl`.
 - **The code** works once. Any failed attempt to redeem it (wrong verifier, wrong redirect URI, wrong client) also uses it up.
-- **Refresh tokens** are issued to every client that has the `refresh_token` grant, whatever the scope, and last `refreshTokenTtl`. With `refreshTokenRotation` on, each use returns a new token and the old one stops working; presenting a used token again revokes the whole chain it came from. With rotation off, the token stays valid and is not reissued. A refresh can ask for less than the original scope, never more, and fails if the user was disabled.
+- **Refresh tokens** are issued to every client that has the `refresh_token` grant, whatever the scope, and last `refreshTokenTtl`. With `refreshTokenRotation` on, each use returns a new token and the old one stops working; presenting a used token again revokes the whole chain it came from. A public client's tokens always rotate, whatever the setting. With rotation off, a confidential client's token stays valid and is not reissued. A refresh can ask for less than the original scope, never more, and fails if the user was disabled.
 - **Signing keys** are one RSA-2048 pair per realm, created the first time the realm needs one (generation takes a moment) and published by `/oauth/jwks` with only public members. The private half is stored encrypted with AES-GCM under `SIGNING_KEY_SECRET`, bound to its realm and key id. `npm run dev` creates a local `.dev.vars` containing one. In production set your own with `npx wrangler secret put SIGNING_KEY_SECRET` (at least 32 characters of randomness) before the first token is issued, and keep it: changing it makes stored keys unreadable. Without it the endpoints answer `500 server_error` and no key is created.
 
 ### Single sign-on
@@ -353,7 +353,12 @@ disappears at the next token or refresh. A token already issued keeps its claim 
 
 - A person's token carries the roles that person holds (an empty list if none).
 - A service client has no person behind it, so it holds roles itself. These are separate from the roles a person needs to
-  use the client. Its `client_credentials` token carries them, and it carries `[]` until some are set:
+  use the client. Its `client_credentials` token carries them, and it carries `[]` until some are set.
+- A service token is never a person's: its `sub` is the client ID, it carries `"subject_type": "service"` (a claim of
+  Authflared's own, absent from a person's token), and a client ID that looks like a user ID (a UUID) is refused.
+
+The console lists these machines under **Service accounts**, with their scopes, roles and when the secret last changed
+(`GET /api/realms/{realm}/service-accounts`). They are ordinary clients, so there is no hidden user behind one.
 
 ```sh
 curl -X PUT $BASE/api/realms/acme/clients/$SERVICE_CLIENT/service-roles -d '{"roleIds":["'$ROLE'"]}'
@@ -392,7 +397,7 @@ A service token is only accepted by the realm that issued it, so a realm can onl
 
 The calling client can be a pure service client or an application people sign in to: any **confidential** client with the
 `client_credentials` grant has service access (scopes and its own roles), set in the console with the Service access action
-on its row, like a Keycloak client with service accounts on. A web app therefore needs no second client to look up permissions.
+on its row (under Service accounts or Clients), like a Keycloak client with service accounts on. A web app therefore needs no second client to look up permissions.
 
 ## Machine access to the admin API (CI)
 
