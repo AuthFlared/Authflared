@@ -1,7 +1,10 @@
 <div align="center">
-  <img src="web/public/assets/authflared-mark.png" alt="" width="140" />
-
-  <h1>Authflared</h1>
+  <h1>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.png" />
+      <img src="docs/images/logo-light.png" alt="Authflared" width="280" />
+    </picture>
+  </h1>
 
   **A lightweight, serverless Identity Provider built on Cloudflare Workers.**
 
