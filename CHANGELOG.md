@@ -5,6 +5,8 @@ project will follow [Semantic Versioning](https://semver.org/) from its first ta
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-23
+
 Every optional feature that the OpenID Foundation's Basic OP conformance tests warned about or skipped.
 
 ### Changed
