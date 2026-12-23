@@ -1,9 +1,10 @@
+import type { RequestedClaims } from "../lib/claims";
 import { randomToken, sha256Hex } from "../lib/secret";
 import { eq, gt, isNull, lte, max, sql } from "drizzle-orm";
 import { refreshTokens } from "./schema";
 import { ScopedRepository } from "./scoped";
 
-export type RefreshGrant = { userId: string; scope: string; familyId: string };
+export type RefreshGrant = { userId: string; scope: string; familyId: string; claims: RequestedClaims | null };
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
@@ -19,7 +20,7 @@ export class RefreshTokenRepository extends ScopedRepository {
    * the same statement, so the replacement is then stored already revoked and can never outlive its family.
    */
   async issue(
-    input: { clientRef: string; userId: string; scope: string; familyId: string },
+    input: { clientRef: string; userId: string; scope: string; familyId: string; claims?: RequestedClaims | null },
     ttlSeconds: number,
     now = nowSeconds(),
   ): Promise<string | null> {
@@ -38,6 +39,7 @@ export class RefreshTokenRepository extends ScopedRepository {
         userId: input.userId,
         familyId: input.familyId,
         scope: input.scope,
+        claims: input.claims,
         expiresAt: now + ttlSeconds,
         revokedAt: sql`(${familyRevokedAt})`,
       })
@@ -63,7 +65,7 @@ export class RefreshTokenRepository extends ScopedRepository {
       await this.revokeFamily(row.familyId, now);
       return null;
     }
-    return { userId: row.userId, scope: row.scope, familyId: row.familyId };
+    return { userId: row.userId, scope: row.scope, familyId: row.familyId, claims: row.claims };
   }
 
   /**
@@ -90,6 +92,7 @@ export class RefreshTokenRepository extends ScopedRepository {
       userId: row.userId,
       scope: row.scope,
       familyId: row.familyId,
+      claims: row.claims,
       expiresAt: row.expiresAt,
       issuedAt: row.createdAt,
     };

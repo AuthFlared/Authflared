@@ -1,3 +1,4 @@
+import type { RequestedClaims } from "../lib/claims";
 import { randomToken, sha256Hex } from "../lib/secret";
 import { eq, gt, lt, lte, sql } from "drizzle-orm";
 import { loginSessions } from "./schema";
@@ -15,6 +16,8 @@ export type LoginSessionInput = {
   codeChallenge: string | null;
   codeChallengeMethod: "S256" | null;
   loginHint: string | null;
+  /** Claims the application asked for by name (the `claims` parameter). */
+  claims?: RequestedClaims | null;
 };
 export type MfaStage = "challenge" | "enroll" | "recovery";
 /** userId, mfaStage and passwordVerifiedAt are set only after the password was verified; the second step reads the user from here and nowhere else. */
@@ -64,6 +67,7 @@ export class LoginSessionRepository extends ScopedRepository {
           codeChallenge: row.codeChallenge,
           codeChallengeMethod: row.codeChallengeMethod,
           loginHint: row.loginHint,
+          claims: row.claims,
           expiresAt: row.expiresAt,
           userId: row.userId,
           mfaStage: row.mfaStage,

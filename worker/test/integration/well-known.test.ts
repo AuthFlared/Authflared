@@ -37,9 +37,9 @@ describe("GET /realms/{realm}/.well-known/openid-configuration", () => {
       expect(doc[key]).toMatch(new RegExp(`^${base}/oauth/`));
     expect(doc.code_challenge_methods_supported).toEqual(["S256"]);
     expect(doc.grant_types_supported).toEqual(["authorization_code", "refresh_token", "client_credentials"]);
-    expect(doc.request_parameter_supported).toBe(false);
+    expect(doc.request_parameter_supported).toBe(true);
     expect(doc.request_uri_parameter_supported).toBe(false);
-    expect(doc.scopes_supported).toEqual(["openid", "profile", "email", "offline_access"]);
+    expect(doc.scopes_supported).toEqual(["openid", "profile", "email", "address", "phone", "offline_access"]);
   });
 
   it("follows the address the request came in on, so each deployment host gets its own issuer", async () => {

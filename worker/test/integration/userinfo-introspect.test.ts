@@ -157,8 +157,26 @@ describe("GET|POST /oauth/userinfo", () => {
         name: "Mia Chen",
         email: "mia@acme.co",
         email_verified: true,
+        updated_at: expect.any(Number),
       });
     }
+  });
+
+  it("takes the token from the form body of a POST too, but only once and never from the address", async () => {
+    const { env, secret, userId } = await setup();
+    const { access_token } = await signIn(env, secret, "openid");
+    const send = (path: string, init: RequestInit) =>
+      app.request(`${ORIGIN}/realms/acme/oauth/userinfo${path}`, init, env);
+    const body = new URLSearchParams({ access_token });
+    const res = await send("", { method: "POST", body });
+    expect(res.status).toBe(200);
+    expect(await json(res)).toEqual({ sub: userId });
+    const both = await send("", { method: "POST", body, headers: { authorization: `Bearer ${access_token}` } });
+    expect(both.status).toBe(400);
+    const twice = new URLSearchParams([...body, ...body]);
+    expect((await send("", { method: "POST", body: twice })).status).toBe(400);
+    expect((await send("", { method: "POST", body: new URLSearchParams({ access_token: "nope" }) })).status).toBe(401);
+    expect((await send(`?${body}`, {})).status).toBe(401);
   });
 
   it("leaves out what the scope did not ask for", async () => {
@@ -166,7 +184,11 @@ describe("GET|POST /oauth/userinfo", () => {
     const { access_token } = await signIn(env, secret, "openid");
     expect(await json(await userinfo(env, access_token))).toEqual({ sub: userId });
     const profile = await signIn(env, secret, "openid profile");
-    expect(await json(await userinfo(env, profile.access_token))).toEqual({ sub: userId, name: "Mia Chen" });
+    expect(await json(await userinfo(env, profile.access_token))).toEqual({
+      sub: userId,
+      name: "Mia Chen",
+      updated_at: expect.any(Number),
+    });
   });
 
   it("answers the subject the ID token names", async () => {

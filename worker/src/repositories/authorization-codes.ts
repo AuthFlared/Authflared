@@ -1,3 +1,4 @@
+import type { RequestedClaims } from "../lib/claims";
 import { randomToken, sha256Hex } from "../lib/secret";
 import { eq, gt, isNull, lte } from "drizzle-orm";
 import { authorizationCodes } from "./schema";
@@ -16,6 +17,10 @@ export type AuthorizationCodeInput = {
   codeChallengeMethod: "S256" | null;
   /** When the person last proved who they are, for the ID token's auth_time. Null for a code issued before this was recorded. */
   authTime?: number | null;
+  /** Whether that sign-in used a second factor, for the ID token's acr. */
+  mfa?: boolean | null;
+  /** Claims the application asked for by name. */
+  claims?: RequestedClaims | null;
 };
 
 /**
@@ -76,6 +81,8 @@ export class AuthorizationCodeRepository extends ScopedRepository {
           codeChallenge: row.codeChallenge,
           codeChallengeMethod: row.codeChallengeMethod,
           authTime: row.authTime,
+          mfa: row.mfa,
+          claims: row.claims,
         }
       : null;
   }

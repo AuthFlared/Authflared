@@ -2,7 +2,9 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import type { AppEnv } from "../app";
 import { ADMIN_CLIENT_ID, MASTER_REALM } from "../domain/admin";
+import { parseRequestedClaims, type RequestedClaims } from "../lib/claims";
 import { issuerOf } from "../lib/issuer";
+import { readRequestObject } from "../lib/request-object";
 import { getSsoToken } from "../lib/sso-cookie";
 import type { Realm } from "../schemas/realm";
 import type { User } from "../schemas/user";
@@ -54,7 +56,7 @@ async function reusableSession(
     maxAge,
     loginHint,
   }: { realm: Realm; prompts: string[]; maxAge: number | null; loginHint: string | undefined },
-): Promise<{ user: User; authTime: number } | null> {
+): Promise<{ user: User; authTime: number; mfa: boolean } | null> {
   const token = getSsoToken(c);
   if (!token || prompts.includes("login")) return null;
   const session = await c.var.repositories.ssoSessions.touch(token, realm.sessionIdleTimeout);
@@ -68,7 +70,7 @@ async function reusableSession(
     const factor = await c.var.repositories.mfa.get(found.user.id);
     if (realm.requireMfa || factor?.confirmedAt != null) return null;
   }
-  return { user: found.user, authTime: session.authTime };
+  return { user: found.user, authTime: session.authTime, mfa: session.mfa };
 }
 
 /**
@@ -85,7 +87,16 @@ oauthAuthorizeRoutes.post("/realms/:realm/oauth/authorize", async (c) => {
 
 oauthAuthorizeRoutes.get("/realms/:realm/oauth/authorize", async (c) => {
   const realm = c.var.realm;
-  const query = c.req.query();
+  // A request object replaces the parameters it repeats, so it is unpacked before anything is checked. One that cannot be used is
+  // reported further down, once the redirect address is proven. It cannot speak for another client than the address does.
+  const { request: rawObject, ...params } = c.req.query();
+  const object = rawObject === undefined ? {} : readRequestObject(rawObject);
+  const usable =
+    object !== null &&
+    (["client_id", "response_type"] as const).every(
+      (name) => params[name] === undefined || object[name] === undefined || object[name] === params[name],
+    );
+  const query: Record<string, string | undefined> = usable ? { ...params, ...object } : params;
   // Only refusals are logged here: every sign-in page view would be noise, and the sign-in itself is logged on submit.
   const refuse = async (reason: string, response: Response) => {
     await c.var.record({
@@ -142,12 +153,22 @@ oauthAuthorizeRoutes.get("/realms/:realm/oauth/authorize", async (c) => {
   // 2. From here the redirect target is trusted, so problems with the request itself go back to the client.
   const state = query.state?.slice(0, 2048);
   // A request object may change any other parameter, so carrying on without it would answer a different question.
-  for (const name of ["request", "request_uri"] as const)
-    if (query[name] !== undefined)
-      return refuse(
-        `${name}_not_supported`,
-        redirectError(c, redirectUri, `${name}_not_supported`, `The ${name} parameter is not supported.`, state),
-      );
+  if (!usable)
+    return refuse(
+      "invalid_request_object",
+      redirectError(
+        c,
+        redirectUri,
+        "invalid_request_object",
+        "The request object must be an unsigned JWT (alg none) for this client.",
+        state,
+      ),
+    );
+  if (query.request_uri !== undefined)
+    return refuse(
+      "request_uri_not_supported",
+      redirectError(c, redirectUri, "request_uri_not_supported", "The request_uri parameter is not supported.", state),
+    );
   if (query.response_type !== "code")
     return refuse(
       "unsupported_response_type",
@@ -200,6 +221,13 @@ oauthAuthorizeRoutes.get("/realms/:realm/oauth/authorize", async (c) => {
     );
   const maxAge = query.max_age === undefined ? null : Number(query.max_age);
 
+  let claims: RequestedClaims | null;
+  try {
+    claims = parseRequestedClaims(query.claims);
+  } catch (error) {
+    return refuse("invalid_request", redirectError(c, redirectUri, "invalid_request", (error as Error).message, state));
+  }
+
   // 4. Single sign-on: someone who already signed in to this realm in this browser goes straight back with a code.
   const codeRequest: CodeRequest = {
     redirectUri,
@@ -208,6 +236,7 @@ oauthAuthorizeRoutes.get("/realms/:realm/oauth/authorize", async (c) => {
     nonce: query.nonce?.slice(0, 512) ?? null,
     codeChallenge: challenge ?? null,
     codeChallengeMethod: challenge ? "S256" : null,
+    claims,
   };
   const existing = await reusableSession(c, { realm, prompts, maxAge, loginHint: query.login_hint });
   if (existing && !(await c.var.repositories.roles.mayUse(existing.user.id, { clientRef: client.id }))) {
@@ -243,6 +272,7 @@ oauthAuthorizeRoutes.get("/realms/:realm/oauth/authorize", async (c) => {
       userId: existing.user.id,
       request: codeRequest,
       authTime: existing.authTime,
+      mfa: existing.mfa,
     });
   }
   if (prompts.includes("none"))

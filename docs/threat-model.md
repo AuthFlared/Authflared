@@ -93,4 +93,4 @@ A compromised Cloudflare account, administrator or user device, large-scale deni
 
 Automated tests cover the sign-in, token, realm separation and lockout rules above and run on every change. They were written by the same project, so they show that the code does what we intended, not that the intention is right. An independent review would be very welcome.
 
-We also ran the OpenID Foundation's conformance suite (v5.3.5, Config and Basic plans) on our own machine against 0.1.1. Of 36 tests, 22 passed, 6 gave warnings, 4 need a person to check a screenshot, 4 were skipped and none failed. That is not a certification, and it tests the protocol, not security.
+We also ran the OpenID Foundation's conformance suite (v5.3.5, Config and Basic plans) on our own machine against the code that follows 0.1.1. Of 36 tests, 33 passed, and 3 end in a screenshot for a person to check, which we did. None failed, gave a warning or was skipped. The suite signs in more often than the limit of 30 a minute per address allows, so that limit was raised for the run. That is not a certification, and it tests the protocol, not security.

@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import type { RequestedClaims } from "../lib/claims";
 import type { Client } from "../schemas/client";
 import type { Realm, RealmBranding } from "../schemas/realm";
 import type { User } from "../schemas/user";
@@ -133,6 +134,8 @@ export const loginSessions = sqliteTable("login_sessions", {
   idpState: text("idp_state"),
   idpNonce: text("idp_nonce"),
   idpVerifier: text("idp_verifier"),
+  // migrations/0023_requested_claims.sql
+  claims: text("claims", { mode: "json" }).$type<RequestedClaims>(),
 });
 
 // migrations/0019_email_codes.sql
@@ -164,6 +167,9 @@ export const authorizationCodes = sqliteTable("authorization_codes", {
   usedAt: seconds("used_at"),
   createdAt: createdAt(),
   authTime: seconds("auth_time"),
+  // migrations/0023_requested_claims.sql
+  claims: text("claims", { mode: "json" }).$type<RequestedClaims>(),
+  mfa: flag("mfa"),
 });
 
 // migrations/0005_tokens.sql
@@ -198,6 +204,8 @@ export const refreshTokens = sqliteTable("refresh_tokens", {
   usedAt: seconds("used_at"),
   revokedAt: seconds("revoked_at"),
   createdAt: createdAt(),
+  // migrations/0023_requested_claims.sql
+  claims: text("claims", { mode: "json" }).$type<RequestedClaims>(),
 });
 
 // migrations/0007_audit_events.sql
