@@ -807,7 +807,7 @@ export interface components {
             hasPassword: boolean;
             /** Format: date-time */
             lastActiveAt: string | null;
-            /** @description Custom profile attributes. */
+            /** @description Custom profile attributes. Ones with a standard OpenID Connect name (`given_name`, `picture`, `locale`, `phone_number`, `address` and so on) are given to applications that are granted the `profile`, `phone` or `address` scope. */
             attributes: {
                 [key: string]: unknown;
             };
@@ -993,7 +993,7 @@ export interface components {
              */
             status?: "active" | "invited" | "disabled";
             emailVerified?: boolean;
-            /** @description Custom profile attributes. */
+            /** @description Custom profile attributes. Ones with a standard OpenID Connect name (`given_name`, `picture`, `locale`, `phone_number`, `address` and so on) are given to applications that are granted the `profile`, `phone` or `address` scope. */
             attributes?: {
                 [key: string]: unknown;
             };
@@ -1010,7 +1010,7 @@ export interface components {
             /** @enum {string} */
             status?: "active" | "invited" | "disabled";
             emailVerified?: boolean;
-            /** @description Custom profile attributes. */
+            /** @description Custom profile attributes. Ones with a standard OpenID Connect name (`given_name`, `picture`, `locale`, `phone_number`, `address` and so on) are given to applications that are granted the `profile`, `phone` or `address` scope. */
             attributes?: {
                 [key: string]: unknown;
             };
@@ -1498,9 +1498,11 @@ export interface components {
             id_token_signing_alg_values_supported: string[];
             token_endpoint_auth_methods_supported: string[];
             code_challenge_methods_supported: string[];
+            claims_parameter_supported: boolean;
             request_parameter_supported: boolean;
             request_uri_parameter_supported: boolean;
             scopes_supported: string[];
+            acr_values_supported: string[];
             claims_supported: string[];
         };
         DiscoverResult: {

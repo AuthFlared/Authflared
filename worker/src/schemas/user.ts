@@ -8,7 +8,10 @@ const Email = z
   .transform((value) => value.trim().toLowerCase())
   .openapi({ example: "mia.chen@acme.co", description: "Stored lowercase; unique within the realm." });
 const DisplayName = z.string().trim().min(1).max(100).openapi({ example: "Mia Chen" });
-const Attributes = z.record(z.string(), z.unknown()).openapi({ description: "Custom profile attributes." });
+const Attributes = z.record(z.string(), z.unknown()).openapi({
+  description:
+    "Custom profile attributes. Ones with a standard OpenID Connect name (`given_name`, `picture`, `locale`, `phone_number`, `address` and so on) are given to applications that are granted the `profile`, `phone` or `address` scope.",
+});
 
 export const UserSchema = z
   .object({

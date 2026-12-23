@@ -5,6 +5,24 @@ project will follow [Semantic Versioning](https://semver.org/) from its first ta
 
 ## [Unreleased]
 
+Every optional feature that the OpenID Foundation's Basic OP conformance tests warned about or skipped.
+
+### Changed
+
+- **Breaking:** ID tokens no longer carry `name`, `email` and `email_verified` just because the `profile` or `email` scope was
+  granted. OpenID Connect gives them at UserInfo. An application that reads them from the ID token has to call UserInfo, or add
+  `claims={"id_token":{"email":null,"email_verified":null}}` to its authorization request, **before** you update.
+- User attributes with a standard OpenID Connect name, such as `given_name` or `phone_number`, are now given to applications that
+  are granted the matching scope.
+
+### Added
+
+- The `claims` request parameter, the `address` and `phone` scopes, and the full set of `profile` claims.
+- `acr` in ID tokens: whether the sign-in used a second factor.
+- UserInfo accepts the access token in the form body of a `POST`.
+- Unsigned request objects (the `request` parameter). Everything inside is checked as if it had been in the address. Signed ones
+  are refused, and so is `request_uri`.
+
 ## [0.1.1] - 2026-12-22
 
 Fixes from running the OpenID Foundation's conformance suite and from reviewing the audit log.

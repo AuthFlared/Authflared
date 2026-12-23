@@ -230,7 +230,7 @@ GET  /realms/{realm}/oauth/jwks
 
 - **Client authentication:** `client_secret_basic` (an `Authorization: Basic` header), `client_secret_post`, or none for public clients, which rely on PKCE. Use one method per request. A confidential client without a valid secret, an unknown client and a disabled client all get the same `401 invalid_client`.
 - **Responses** are `{ access_token, token_type, expires_in, scope, refresh_token?, id_token? }` and errors are `{ error, error_description }` as in RFC 6749. Nothing is cacheable, and the endpoint answers CORS preflights so browser apps can use it.
-- **Access tokens** are RS256 JWTs (`typ: at+jwt`) with `iss`, `sub` (the user's id), `aud` and `client_id` (the client's public ID), `scope`, `iat`, `exp`, `jti`. **ID tokens** are issued when the scope includes `openid`, carry the request's `nonce`, and add `name` for `profile` and `email` / `email_verified` for `email`. Lifetimes come from the realm's `accessTokenTtl`.
+- **Access tokens** are RS256 JWTs (`typ: at+jwt`) with `iss`, `sub` (the user's id), `aud` and `client_id` (the client's public ID), `scope`, `iat`, `exp`, `jti`. **ID tokens** are issued when the scope includes `openid`, carry the request's `nonce`, and say how the person signed in with `acr` (`urn:authflared:acr:1fa`, or `urn:authflared:acr:mfa` with a second factor). Name, email and the rest are read from [UserInfo](#reading-the-signed-in-person); an application that needs one in the ID token asks for it with the `claims` parameter. Lifetimes come from the realm's `accessTokenTtl`.
 - **The code** works once. Any failed attempt to redeem it (wrong verifier, wrong redirect URI, wrong client) also uses it up. Presenting a used code again ends the sign-in it started, because one of the two copies may be stolen.
 - **Refresh tokens** are issued to every client that has the `refresh_token` grant, whatever the scope, and last `refreshTokenTtl`. With `refreshTokenRotation` on, each use returns a new token and the old one stops working; presenting a used token again revokes the whole chain it came from. A public client's tokens always rotate, whatever the setting. With rotation off, a confidential client's token stays valid and is not reissued. A refresh can ask for less than the original scope, never more, and fails if the user was disabled.
 - **Signing keys** are one RSA-2048 pair per realm, created the first time the realm needs one (generation takes a moment) and published by `/oauth/jwks` with only public members. The private half is stored encrypted with AES-GCM under `SIGNING_KEY_SECRET`, bound to its realm and key id. `npm run dev` creates a local `.dev.vars` containing one. In production set your own with `npx wrangler secret put SIGNING_KEY_SECRET` (at least 32 characters of randomness) before the first token is issued, and keep it: changing it makes stored keys unreadable. Without it the endpoints answer `500 server_error` and no key is created.
@@ -286,8 +286,21 @@ accepted.
 GET|POST /realms/{realm}/oauth/userinfo       Authorization: Bearer <access token>
 ```
 
-OpenID Connect UserInfo. The access token must carry the `openid` scope; the answer holds `sub`, plus `name` for `profile` and
-`email` / `email_verified` for `email`. Like the admin API, it stops accepting a token as soon as its sign-in is logged out, the
+OpenID Connect UserInfo. A `POST` may carry the token as `access_token` in a form body instead of the header. The access token must
+have the `openid` scope; the answer holds `sub`, plus what the other scopes release:
+
+| Scope | Claims |
+| --- | --- |
+| `profile` | `name`, `updated_at`, and `given_name`, `family_name`, `middle_name`, `nickname`, `preferred_username`, `profile`, `picture`, `website`, `gender`, `birthdate`, `zoneinfo`, `locale` |
+| `email` | `email`, `email_verified` |
+| `phone` | `phone_number`, `phone_number_verified` |
+| `address` | `address` |
+
+Name and email are fields of the user. The rest come from the user's `attributes`, under the same names, and are left out when they
+are not set. To ask for single claims, or to get one in the ID token, send the standard `claims` parameter with the authorization
+request, for example `claims={"id_token":{"email":null}}`.
+
+Like the admin API, it stops accepting a token as soon as its sign-in is logged out, the
 user is disabled, or the client is disabled. A missing or bad token is `401` with a `WWW-Authenticate` challenge (RFC 6750); a
 token without `openid` is `403 insufficient_scope`. Tokens issued to a service client have no person and are refused. The endpoint answers CORS preflights.
 

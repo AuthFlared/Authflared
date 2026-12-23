@@ -19,9 +19,11 @@ const DiscoverySchema = z
     id_token_signing_alg_values_supported: z.array(z.string()),
     token_endpoint_auth_methods_supported: z.array(z.string()),
     code_challenge_methods_supported: z.array(z.string()),
+    claims_parameter_supported: z.boolean(),
     request_parameter_supported: z.boolean(),
     request_uri_parameter_supported: z.boolean(),
     scopes_supported: z.array(z.string()),
+    acr_values_supported: z.array(z.string()),
     claims_supported: z.array(z.string()),
   })
   .openapi("OpenIdConfiguration");

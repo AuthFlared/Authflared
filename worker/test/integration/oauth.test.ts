@@ -110,6 +110,11 @@ async function open(env: Env, params: Record<string, string | undefined> = {}) {
 
 const location = (res: Response) => new URL(res.headers.get("location")!);
 
+const requestObject = (payload: object, header: object = { alg: "none" }, signature = "") =>
+  [header, payload]
+    .map((part) => btoa(JSON.stringify(part)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""))
+    .join(".") + `.${signature}`;
+
 describe("GET /oauth/authorize", () => {
   it("shows a branded sign-in page for a valid request, and remembers the request server-side", async () => {
     const { env } = await setup({ realm: { displayName: "Acme Corp", accentColor: "#336699" } });
@@ -316,16 +321,60 @@ describe("GET /oauth/authorize", () => {
     expect((await authorize(env, next.toString())).status).toBe(200);
   });
 
-  it("refuses request objects by name instead of ignoring them, but never before the redirect address is proven", async () => {
+  it("refuses request_uri and unusable request objects instead of ignoring them, but never before the redirect address is proven", async () => {
     const { env } = await setup();
-    for (const name of ["request", "request_uri"]) {
-      const { res } = await open(env, { [name]: "https://app.acme.co/request.jwt" });
+    const cases: [string, string, string][] = [
+      ["request_uri", "https://app.acme.co/request.jwt", "request_uri_not_supported"],
+      ["request", "https://app.acme.co/request.jwt", "invalid_request_object"],
+      ["request", requestObject({ scope: "openid" }, { alg: "RS256" }, "c2ln"), "invalid_request_object"],
+      ["request", requestObject({ scope: "openid" }, { alg: "none" }, "c2ln"), "invalid_request_object"],
+      ["request", requestObject({ client_id: "another-app" }), "invalid_request_object"],
+      ["request", requestObject({ response_type: "token" }), "invalid_request_object"],
+      ["request", requestObject({ request_uri: "https://app.acme.co/x" }), "invalid_request_object"],
+    ];
+    for (const [name, value, error] of cases) {
+      const { res } = await open(env, { [name]: value });
       expect(res.status).toBe(302);
-      expect(location(res).searchParams.get("error")).toBe(`${name}_not_supported`);
+      expect(location(res).searchParams.get("error")).toBe(error);
       expect(location(res).searchParams.get("state")).toBe("xyz");
-      const wrong = await open(env, { [name]: "x", redirect_uri: "https://evil.example/callback" });
+      const wrong = await open(env, { [name]: value, redirect_uri: "https://evil.example/callback" });
       expect(wrong.res.status).toBe(400);
     }
+  });
+
+  it("uses what an unsigned request object says over the address, and checks it just the same", async () => {
+    const { env } = await setup();
+    // The registered address inside wins over a wrong one outside.
+    const good = await open(env, {
+      redirect_uri: "https://evil.example/callback",
+      request: requestObject({ redirect_uri: "https://app.acme.co/callback", max_age: 60 }),
+    });
+    expect(good.res.status).toBe(200);
+    // An unregistered address inside is refused on the page, never redirected to.
+    const bad = await open(env, { request: requestObject({ redirect_uri: "https://evil.example/callback" }) });
+    expect(bad.res.status).toBe(400);
+    expect(bad.res.headers.get("location")).toBeNull();
+    // PKCE cannot be switched off from inside.
+    const plain = await open(env, { request: requestObject({ code_challenge_method: "plain", state: "inner" }) });
+    expect(location(plain.res).searchParams.get("error")).toBe("invalid_request");
+    expect(location(plain.res).searchParams.get("state")).toBe("inner");
+  });
+
+  it("refuses a malformed claims parameter, and one that insists on a person or a sign-in method", async () => {
+    const { env } = await setup();
+    for (const claims of [
+      "nope",
+      "[]",
+      '{"userinfo":[]}',
+      '{"userinfo":{"name":true}}',
+      '{"id_token":{"sub":{"value":"someone"}}}',
+      '{"id_token":{"acr":{"essential":true,"values":["x"]}}}',
+    ]) {
+      const { res } = await open(env, { claims });
+      expect(res.status, claims).toBe(302);
+      expect(location(res).searchParams.get("error"), claims).toBe("invalid_request");
+    }
+    expect((await open(env, { claims: '{"userinfo":{"unknown":null}}' })).res.status).toBe(200);
   });
 
   it("lets a plain OAuth 2.0 client omit the openid scope, and omit PKCE when it does not require it", async () => {

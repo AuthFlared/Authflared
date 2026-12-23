@@ -75,6 +75,7 @@ async function getCode(
     verifier?: string | null;
     realm?: string;
     email?: string;
+    claims?: string;
   } = {},
 ) {
   const verifier = params.verifier === undefined ? randomToken(32) : params.verifier;
@@ -85,6 +86,7 @@ async function getCode(
     redirect_uri: params.redirect ?? REDIRECT,
     scope: params.scope ?? "openid profile email",
     state: "xyz",
+    ...(params.claims ? { claims: params.claims } : {}),
     ...(params.nonce ? { nonce: params.nonce } : {}),
     ...(verifier ? { code_challenge: await challengeOf(verifier), code_challenge_method: "S256" } : {}),
   });
@@ -235,11 +237,38 @@ describe("POST /oauth/token: authorization_code", () => {
       sub: userId,
       aud: "web-app",
       nonce: "n-0S6_WzA2Mj",
-      name: "Mia Chen",
-      email: "mia@acme.co",
-      email_verified: true,
+      acr: "urn:authflared:acr:1fa",
     });
+    for (const claim of ["name", "email", "email_verified"]) expect(id!.payload).not.toHaveProperty(claim);
     expect((id!.payload.exp as number) - (id!.payload.iat as number)).toBe(600);
+  });
+
+  it("answers the claims parameter in the ID token, and again when it is refreshed", async () => {
+    const { env, secret } = await setup();
+    const claims = JSON.stringify({
+      id_token: { email: null, unknown: null },
+      userinfo: { name: { essential: true } },
+    });
+    const first = await json(await exchange(env, secret, { scope: "openid", claims }));
+    expect(decode(first.id_token)).toMatchObject({ email: "mia@acme.co" });
+    expect(decode(first.id_token)).not.toHaveProperty("name");
+    const next = await json(
+      await token(
+        env,
+        { grant_type: "refresh_token", refresh_token: first.refresh_token },
+        { authorization: basic("web-app", secret) },
+      ),
+    );
+    expect(decode(next.id_token)).toMatchObject({ email: "mia@acme.co" });
+    expect(decode(next.id_token)).not.toHaveProperty("acr");
+    const info = await app.request(
+      `${ORIGIN}/realms/acme/oauth/userinfo`,
+      { headers: { authorization: `Bearer ${next.access_token}` } },
+      env,
+    );
+    const person = await json(info);
+    expect(person).toMatchObject({ name: "Mia Chen" });
+    expect(person).not.toHaveProperty("email");
   });
 
   it("includes only the claims the granted scope allows, and no ID token without openid", async () => {

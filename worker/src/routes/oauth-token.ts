@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "../app";
 import { looksLikeUserId } from "../domain/client-rules";
 import { JWKS_MAX_AGE_SECONDS } from "../domain/signing-keys";
+import { ACR_MFA, ACR_ONE_FACTOR, claimsAbout, type RequestedClaims } from "../lib/claims";
 import { issuerOf } from "../lib/issuer";
 import { signJwt } from "../lib/jwt";
 import { authenticate, CORS, fail, NO_STORE, single, type OAuthContext } from "../lib/oauth-http";
@@ -44,11 +45,15 @@ type Issue = {
   sid?: string;
   /** When the person last proved who they are. Only known on the first exchange of a code; refreshed ID tokens leave it out. */
   authTime?: number | null;
+  /** Whether that used a second factor. Left out of refreshed ID tokens for the same reason. */
+  mfa?: boolean | null;
+  /** Claims the application asked for by name in its authorization request. */
+  claims?: RequestedClaims | null;
 };
 
 /** Builds the token response: an access token, an ID token when the scope asks for one, and the refresh token if there is one. */
 async function tokenResponse(
-  { c, realm, client, user, scope, nonce, refreshToken, sid, authTime }: Issue,
+  { c, realm, client, user, scope, nonce, refreshToken, sid, authTime, mfa, claims }: Issue,
   secret: string,
 ) {
   c.set("auditUser", { id: user.id, email: user.email });
@@ -74,6 +79,8 @@ async function tokenResponse(
       exp,
       jti: crypto.randomUUID(),
       ...(sid ? { sid } : {}),
+      // UserInfo reads this back: it only ever sees the access token.
+      ...(claims?.userinfo.length ? { userinfo_claims: claims.userinfo } : {}),
     },
     { typ: "at+jwt" },
   );
@@ -88,8 +95,9 @@ async function tokenResponse(
       exp,
       ...(nonce ? { nonce } : {}),
       ...(authTime ? { auth_time: authTime } : {}),
-      ...(hasScope(scope, "profile") ? { name: user.displayName } : {}),
-      ...(hasScope(scope, "email") ? { email: user.email, email_verified: user.emailVerified } : {}),
+      ...(mfa === true ? { acr: ACR_MFA } : mfa === false ? { acr: ACR_ONE_FACTOR } : {}),
+      // Only what was asked for by name: the scopes release their claims at UserInfo (OpenID Connect Core section 5.4).
+      ...claimsAbout(user, claims?.id_token ?? []),
     });
   }
 
@@ -200,13 +208,25 @@ async function authorizationCodeGrant(c: OAuthContext, form: Record<string, unkn
   const sid = client.grantTypes.includes("refresh_token") ? await signInIdOf(code) : undefined;
   const refreshToken = sid
     ? await c.var.repositories.refreshTokens.issue(
-        { clientRef: client.id, userId: user.id, scope: issued.scope, familyId: sid },
+        { clientRef: client.id, userId: user.id, scope: issued.scope, familyId: sid, claims: issued.claims },
         realm.refreshTokenTtl,
       )
     : undefined;
   if (refreshToken === null) return invalid();
   return tokenResponse(
-    { c, realm, client, user, scope: issued.scope, nonce: issued.nonce, refreshToken, sid, authTime: issued.authTime },
+    {
+      c,
+      realm,
+      client,
+      user,
+      scope: issued.scope,
+      nonce: issued.nonce,
+      refreshToken,
+      sid,
+      authTime: issued.authTime,
+      mfa: issued.mfa,
+      claims: issued.claims,
+    },
     secret,
   );
 }
@@ -238,12 +258,15 @@ async function refreshTokenGrant(c: OAuthContext, form: Record<string, unknown>,
   // With rotation, the client trades its token for a new one in the same family. Without it, the token stays valid and is not reissued.
   const refreshToken = rotate
     ? await c.var.repositories.refreshTokens.issue(
-        { clientRef: client.id, userId: user.id, scope: grant.scope, familyId: grant.familyId },
+        { clientRef: client.id, userId: user.id, scope: grant.scope, familyId: grant.familyId, claims: grant.claims },
         realm.refreshTokenTtl,
       )
     : undefined;
   if (refreshToken === null) return invalid(); // the sign-in was ended while this request was running
-  return tokenResponse({ c, realm, client, user, scope, nonce: null, refreshToken, sid: grant.familyId }, secret);
+  return tokenResponse(
+    { c, realm, client, user, scope, nonce: null, refreshToken, sid: grant.familyId, claims: grant.claims },
+    secret,
+  );
 }
 
 /**

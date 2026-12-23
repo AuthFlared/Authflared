@@ -552,5 +552,8 @@ describe("single sign-on and the second factor", () => {
     expect(finish.headers.getSetCookie().some((line) => line.startsWith("af_sso="))).toBe(true);
     const row = await env.DB.prepare(`SELECT mfa FROM sso_sessions WHERE ${ACME}`).first<{ mfa: number }>();
     expect(row?.mfa).toBe(1);
+    // The code remembers it too, for the ID token's acr.
+    const code = await env.DB.prepare(`SELECT mfa FROM authorization_codes WHERE ${ACME}`).first<{ mfa: number }>();
+    expect(code?.mfa).toBe(1);
   });
 });

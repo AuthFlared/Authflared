@@ -13,6 +13,8 @@ export type AccessTokenClaims = {
   nbf: number | null;
   jti: string | null;
   sid: string | null;
+  /** Claims to answer with at UserInfo beyond those of the scope: the application asked for them by name. */
+  userinfoClaims: string[];
 };
 
 const text = (value: unknown) => (typeof value === "string" ? value : null);
@@ -31,7 +33,19 @@ export async function readAccessToken(c: Context<AppEnv>, token: string): Promis
   const verified = await verifyJwtWithKeys(token, await c.var.repositories.keys.publicKeys(secret));
   if (!verified || verified.header.typ !== "at+jwt") return null;
 
-  const { iss, sub, aud, client_id: clientId, scope, exp, nbf, iat, jti, sid } = verified.payload;
+  const {
+    iss,
+    sub,
+    aud,
+    client_id: clientId,
+    scope,
+    exp,
+    nbf,
+    iat,
+    jti,
+    sid,
+    userinfo_claims: asked,
+  } = verified.payload;
   const now = Math.floor(Date.now() / 1000);
   const audiences = Array.isArray(aud) ? aud : [aud];
   const notBefore = seconds(nbf);
@@ -46,5 +60,16 @@ export async function readAccessToken(c: Context<AppEnv>, token: string): Promis
     (nbf !== undefined && (notBefore === null || notBefore > now))
   )
     return null;
-  return { iss, sub, clientId, scope, exp, iat: seconds(iat), nbf: notBefore, jti: text(jti), sid: text(sid) };
+  return {
+    iss,
+    sub,
+    clientId,
+    scope,
+    exp,
+    iat: seconds(iat),
+    nbf: notBefore,
+    jti: text(jti),
+    sid: text(sid),
+    userinfoClaims: Array.isArray(asked) ? asked.filter((name) => typeof name === "string") : [],
+  };
 }

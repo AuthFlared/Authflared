@@ -2,10 +2,12 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import type { AppEnv } from "../app";
 import { readAccessToken } from "../lib/access-token";
-import { CORS, NO_STORE } from "../lib/oauth-http";
+import { claimsAbout, claimsOfScope } from "../lib/claims";
+import { CORS, fail, NO_STORE, single } from "../lib/oauth-http";
 
 // UserInfo (OpenID Connect Core §5.3): an application sends the access token it was given and gets back the claims
-// the token's scope allows. GET and POST are both required by the spec. The token goes in the Authorization header only.
+// the token's scope allows. GET and POST are both required by the spec. The token goes in the
+// Authorization header, or in the form body of a POST (RFC 6750 §2.2). Never in the address, which ends up in logs.
 //   GET|POST /realms/{realm}/oauth/userinfo
 // Plain Hono rather than an OpenAPI route: errors follow RFC 6750 (WWW-Authenticate), not the admin API's JSON.
 
@@ -27,8 +29,15 @@ oauthUserinfoRoutes.options("/realms/:realm/oauth/userinfo", (c) =>
 
 async function userinfo(c: Context<AppEnv>) {
   const header = c.req.header("authorization");
-  if (!header) return invalidToken(c, "Bearer"); // RFC 6750 §3.1: no credentials, no error code
-  const token = header.match(BEARER)?.[1];
+  const isForm = (c.req.header("content-type") ?? "").toLowerCase().startsWith("application/x-www-form-urlencoded");
+  const inBody =
+    c.req.method === "POST" && isForm ? single(await c.req.parseBody({ all: true }), "access_token") : undefined;
+  if (inBody === null || (header && inBody !== undefined))
+    return fail(c, 400, "invalid_request", "Send the access token once, in the header or in the body.", {
+      "WWW-Authenticate": 'Bearer error="invalid_request"',
+    });
+  if (!header && inBody === undefined) return invalidToken(c, "Bearer"); // RFC 6750 §3.1: no credentials, no error code
+  const token = (header ?? `Bearer ${inBody}`).match(BEARER)?.[1];
   if (!token) return invalidToken(c);
 
   const claims = await readAccessToken(c, token);
@@ -55,11 +64,7 @@ async function userinfo(c: Context<AppEnv>) {
     );
 
   return c.json(
-    {
-      sub: user.id,
-      ...(scopes.includes("profile") ? { name: user.displayName } : {}),
-      ...(scopes.includes("email") ? { email: user.email, email_verified: user.emailVerified } : {}),
-    },
+    { sub: user.id, ...claimsAbout(user, [...claimsOfScope(claims.scope), ...claims.userinfoClaims]) },
     200,
     { ...NO_STORE, ...CORS },
   );

@@ -1,5 +1,6 @@
 import { createApp } from "../app";
 import { getOpenIdConfigurationRoute } from "../contract/well-known";
+import { ACR_MFA, ACR_ONE_FACTOR, SCOPE_CLAIMS, USER_CLAIMS } from "../lib/claims";
 import { issuerOf } from "../lib/issuer";
 
 // OpenID Connect discovery, one document per realm. The realm in the URL decides the issuer, so two realms on one
@@ -30,10 +31,12 @@ export const wellKnownRoutes = createApp().openapi(getOpenIdConfigurationRoute, 
       id_token_signing_alg_values_supported: ["RS256"],
       token_endpoint_auth_methods_supported: ["client_secret_basic", "client_secret_post", "none"],
       code_challenge_methods_supported: ["S256"],
-      request_parameter_supported: false,
+      claims_parameter_supported: true,
+      request_parameter_supported: true,
       request_uri_parameter_supported: false, // left out, it would mean true
-      scopes_supported: ["openid", "profile", "email", "offline_access"],
-      claims_supported: ["sub", "iss", "aud", "exp", "iat", "nonce", "auth_time", "email", "email_verified", "name"],
+      scopes_supported: ["openid", ...Object.keys(SCOPE_CLAIMS), "offline_access"],
+      acr_values_supported: [ACR_ONE_FACTOR, ACR_MFA],
+      claims_supported: ["sub", "iss", "aud", "exp", "iat", "nonce", "auth_time", "acr", ...USER_CLAIMS],
     },
     200,
     // Public metadata that browser-based clients read cross-origin. Short cache: realm settings can change.

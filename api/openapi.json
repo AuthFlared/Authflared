@@ -113,7 +113,7 @@
           "attributes": {
             "type": "object",
             "additionalProperties": {},
-            "description": "Custom profile attributes."
+            "description": "Custom profile attributes. Ones with a standard OpenID Connect name (`given_name`, `picture`, `locale`, `phone_number`, `address` and so on) are given to applications that are granted the `profile`, `phone` or `address` scope."
           },
           "createdAt": {
             "type": "string",
@@ -690,7 +690,7 @@
           "attributes": {
             "type": "object",
             "additionalProperties": {},
-            "description": "Custom profile attributes."
+            "description": "Custom profile attributes. Ones with a standard OpenID Connect name (`given_name`, `picture`, `locale`, `phone_number`, `address` and so on) are given to applications that are granted the `profile`, `phone` or `address` scope."
           }
         },
         "required": [
@@ -728,7 +728,7 @@
           "attributes": {
             "type": "object",
             "additionalProperties": {},
-            "description": "Custom profile attributes."
+            "description": "Custom profile attributes. Ones with a standard OpenID Connect name (`given_name`, `picture`, `locale`, `phone_number`, `address` and so on) are given to applications that are granted the `profile`, `phone` or `address` scope."
           }
         },
         "additionalProperties": false
@@ -2112,6 +2112,9 @@
               "type": "string"
             }
           },
+          "claims_parameter_supported": {
+            "type": "boolean"
+          },
           "request_parameter_supported": {
             "type": "boolean"
           },
@@ -2119,6 +2122,12 @@
             "type": "boolean"
           },
           "scopes_supported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "acr_values_supported": {
             "type": "array",
             "items": {
               "type": "string"
@@ -2147,9 +2156,11 @@
           "id_token_signing_alg_values_supported",
           "token_endpoint_auth_methods_supported",
           "code_challenge_methods_supported",
+          "claims_parameter_supported",
           "request_parameter_supported",
           "request_uri_parameter_supported",
           "scopes_supported",
+          "acr_values_supported",
           "claims_supported"
         ]
       },

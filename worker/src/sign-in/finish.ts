@@ -26,13 +26,19 @@ export type SignInState = {
 /** What a one-time code is issued for, and where it goes: the parts of an authorization request the code has to remember. */
 export type CodeRequest = Pick<
   LoginSession,
-  "redirectUri" | "scope" | "state" | "nonce" | "codeChallenge" | "codeChallengeMethod"
+  "redirectUri" | "scope" | "state" | "nonce" | "codeChallenge" | "codeChallengeMethod" | "claims"
 >;
 
 /** Issues the one-time code for a person who is signed in and sends the browser back to the application with it. */
 export async function redirectWithCode(
   c: Context<AppEnv>,
-  { client, userId, request, authTime }: { client: Client; userId: string; request: CodeRequest; authTime: number },
+  {
+    client,
+    userId,
+    request,
+    authTime,
+    mfa,
+  }: { client: Client; userId: string; request: CodeRequest; authTime: number; mfa: boolean },
 ) {
   const code = await c.var.repositories.codes.issue({
     clientRef: client.id,
@@ -43,6 +49,8 @@ export async function redirectWithCode(
     codeChallenge: request.codeChallenge,
     codeChallengeMethod: request.codeChallengeMethod,
     authTime,
+    mfa,
+    claims: request.claims,
   });
   const target = new URL(request.redirectUri);
   target.searchParams.set("code", code);
@@ -83,5 +91,5 @@ export async function finishSignIn(
   setSsoCookie(c, realm, ssoToken);
   await endAttempt(c, token);
   await record("success", null, { actorId: user.id, actorEmail: user.email, clientId: client.clientId });
-  return redirectWithCode(c, { client, userId: user.id, request: session, authTime });
+  return redirectWithCode(c, { client, userId: user.id, request: session, authTime, mfa: usedMfa });
 }
