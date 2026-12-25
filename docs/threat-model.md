@@ -83,7 +83,7 @@ They could still try to guess weak passwords offline. Someone who can **write** 
 - **Anyone can lock an account for 15 minutes** by entering wrong passwords for it. That is the price of the lockout.
 - **The console keeps its refresh token in `sessionStorage`,** so a script running in the console could steal it. A strict Content-Security-Policy is the defence, and the token rotates on every use.
 - **Audit logging does not block.** If an event cannot be written, the sign-in or change still goes through.
-- **The audit archive shows tampering but cannot prevent it** unless you add an R2 bucket lock. Someone who can rewrite the whole bucket can rebuild the chain of hashes, so keep the latest one elsewhere.
+- **The audit archive shows tampering but cannot prevent it** unless you add an R2 bucket lock (`npm run audit-lock -- <days>`), which someone who may change the bucket's settings can remove. Someone who can rewrite the whole bucket can rebuild the chain of hashes, so keep the latest one elsewhere.
 
 ## Out of scope
 
