@@ -82,7 +82,7 @@ The console finds out by reading one public file from this repository's newest r
 
 - **Main secret rotation:** change `SIGNING_KEY_SECRET` after the first deploy. Until then, keep the one you set.
 - **Scopes and audiences for your own APIs**, such as `orders:read`. Until then, services can check roles and permissions.
-- **Administrator roles**, and requiring a second factor for administrators. Until then, every user of the `master` realm is a full administrator.
+- **Administrator roles.** Until then, every user of the `master` realm is a full administrator.
 - **Passkeys** and **SAML**.
 - **An independent security review.**
 
@@ -543,11 +543,11 @@ state/audit/{realmId}.json                       the last archived day (the only
 
 ## Admin access
 
-Authflared protects its own admin API and console with itself. The reserved `master` realm holds the administrators: every **active user in `master` is a full administrator** (roles do not limit administrators). The realm cannot be deleted, disabled, or set to require MFA, and its last active administrator cannot be deleted or disabled, so you cannot lock yourself out from the API.
+Authflared protects its own admin API and console with itself. The reserved `master` realm holds the administrators: every **active user in `master` is a full administrator** (roles do not limit administrators). The realm cannot be deleted or disabled, and its last active administrator cannot be deleted or disabled, so you cannot lock yourself out from the API.
 
 - **The console** signs in through the normal hosted sign-in (authorization code with PKCE, public client `admin-console` in `master`). The access token stays in memory; the refresh token is kept in `sessionStorage`, so a reload keeps you signed in and closing the tab does not. "Sign out" revokes the sign-in on the server (see [Logging out](#logging-out)) and forgets the tokens on that device, and the API refuses that session's access token from then on.
 - **The API**: every `/api/*` route needs `Authorization: Bearer <access token>`, except `GET /api/health`, `/api/openapi.json` and `/api/docs`. The token must be signed by a `master` key (RS256 only), be an `at+jwt` for the `admin-console` client, come from this server's `master` issuer, be unexpired, carry the `sid` of a sign-in that has not been logged out, and name a user who is still `active` in `master`, so disabling an administrator or signing out locks them out on the next request. Every failure is the same `401`. `GET /api/me` returns the signed-in administrator.
-- **Multi-factor authentication** cannot be made mandatory for `master`, and there is no self-service page to enroll outside sign-in, so administrators sign in with a password only (the five-failure lockout applies). Use long, unique passwords.
+- **Multi-factor authentication** is off for administrators until you turn on **Require multi-factor authentication** in the `master` realm's settings (or `PATCH /api/realms/master` with `{"requireMfa":true}`). Each administrator then enrolls an authenticator at their next sign-in, so do this right away: turn it on, sign in from a private window, enroll and save the recovery codes, all **before** you sign out of the first window. Ask the other administrators to do the same at once, because until they do, someone with only their password could enroll first. Sign-ins that are already open are not ended. If you lose the device and the recovery codes, see [Break-glass](#operating-notes-and-open-decisions-mfa).
 
 ### Creating the first administrator
 

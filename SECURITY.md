@@ -82,7 +82,7 @@ These are documented rather than hidden:
 
 - `SIGNING_KEY_SECRET` cannot be changed without losing what it encrypts: signing keys, authenticator secrets and identity provider
   secrets.
-- Every user of the `master` realm is a full administrator, and administrators cannot be required to use a second factor.
+- Every user of the `master` realm is a full administrator, and a second factor for them is off until you turn it on.
 
 ## Hardening your deployment
 
