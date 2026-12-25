@@ -38,7 +38,7 @@
 
   // The daily audit archive (worker/src/lib/audit-archive.ts). Create the bucket first:
   //   wrangler r2 bucket create authflared-audit-archive
-  // then add a bucket lock rule on the `audit/` prefix for the retention you need (the `state/` prefix must stay unlocked).
+  // then make it write-once for as many days as you need: npm run audit-lock -- 365
   "r2_buckets": [
     { "binding": "AUDIT_ARCHIVE", "bucket_name": "authflared-audit-archive" },
     // Photos uploaded for sign-in pages. Private: the Worker serves them. Separate from the archive, which may be locked.

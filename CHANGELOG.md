@@ -5,6 +5,10 @@ project will follow [Semantic Versioning](https://semver.org/) from its first ta
 
 ## [Unreleased]
 
+### Added
+
+- `npm run audit-lock -- <days>` makes the audit archive write-once with an R2 bucket lock.
+
 ## [0.2.0] - 2026-12-23
 
 Every optional feature that the OpenID Foundation's Basic OP conformance tests warned about or skipped.
