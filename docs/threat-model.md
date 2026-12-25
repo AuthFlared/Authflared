@@ -74,8 +74,8 @@ They could still try to guess weak passwords offline. Someone who can **write** 
 
 ## Known weaknesses
 
-- **Administrators cannot be required to use a second factor.** Use long, unique passwords and put the console behind something like Cloudflare Access. Admin roles and required MFA are on the [roadmap](../README.md#roadmap).
-- **All administrators have full power.** There is no read-only or single-realm administrator.
+- **Administrators need only a password until you require a second factor.** It is a setting of the `master` realm, off by default. See [Admin access](../README.md#admin-access).
+- **All administrators have full power.** There is no read-only or single-realm administrator. Admin roles are on the [roadmap](../README.md#roadmap).
 - **Password hashing is weaker than current OWASP guidance,** because Workers allows at most 100,000 PBKDF2 iterations. The lockout limits online guessing, not guessing against a stolen database.
 - **`SIGNING_KEY_SECRET` cannot be changed** without losing what it encrypts. If it leaks together with the database, there is no clean recovery yet.
 - **Access tokens cannot be recalled.** An application that only checks the signature accepts one until it expires, 15 minutes by default. Introspection, UserInfo and the admin API see a sign-out at once.

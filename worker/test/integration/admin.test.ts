@@ -3,7 +3,8 @@ import app from "../../src/index";
 import { signJwt } from "../../src/lib/jwt";
 import { bytesToBase64Url } from "../../src/lib/secret";
 import { SigningKeyRepository } from "../../src/repositories/signing-keys";
-import { ADMIN_EMAIL, ORIGIN, seedAdmin, signIn } from "../support/admin";
+import { base32Decode, hotp, stepAt } from "../../src/lib/totp";
+import { ADMIN_EMAIL, ORIGIN, passwordStep, seedAdmin, signIn } from "../support/admin";
 import { TEST_SIGNING_KEY_SECRET, testEnv } from "../support/helpers";
 
 const get = (env: Env, path: string, authorization?: string) =>
@@ -281,17 +282,39 @@ describe("admin API authentication", () => {
 });
 
 describe("the master realm", () => {
-  it("cannot be deleted, disabled, or made to require MFA", async () => {
+  it("cannot be deleted or disabled", async () => {
     const { env, bearer } = await setup();
     expect((await send(env, "/api/realms/master", "DELETE", bearer)).status).toBe(409);
     expect((await send(env, "/api/realms/master", "PATCH", bearer, { status: "disabled" })).status).toBe(409);
-    const mfa = await send(env, "/api/realms/master", "PATCH", bearer, { requireMfa: true });
-    expect(mfa.status).toBe(409);
-    expect(await mfa.json()).toMatchObject({ error: { code: "realm_protected" } });
-    expect(await (await get(env, "/api/realms/master", bearer)).json()).toMatchObject({
-      status: "active",
-      requireMfa: false,
-    });
+    expect(await (await get(env, "/api/realms/master", bearer)).json()).toMatchObject({ status: "active" });
+  });
+
+  it("can require MFA: a password alone no longer signs an administrator in, and a code does", async () => {
+    const { env, bearer } = await setup();
+    const res = await send(env, "/api/realms/master", "PATCH", bearer, { requireMfa: true });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ requireMfa: true });
+    // Whoever turned it on stays signed in, so they can turn it off again if enrolling fails.
+    expect((await get(env, "/api/me", bearer)).status).toBe(200);
+
+    // First sign-in: the password leads to enrollment, not to a code for the console.
+    const first = await passwordStep(env);
+    expect(first.res.headers.get("location")).toBeNull();
+    const page = await first.res.text();
+    expect(page).toContain("Set up verification");
+    const secret = base32Decode(/id="setup-key">([^<]+)</.exec(page)![1])! as Uint8Array<ArrayBuffer>;
+    const step = stepAt(Math.floor(Date.now() / 1000));
+    expect((await first.mfa({ kind: "enroll", code: "000000" })).status).toBe(401);
+    expect((await first.mfa({ kind: "enroll", code: await hotp(secret, step) })).status).toBe(200);
+    const done = await first.mfa({ kind: "continue" });
+    expect((await get(env, "/api/me", await first.exchange(done))).status).toBe(200);
+
+    // Every later one: the password leads to the code page.
+    const second = await passwordStep(env);
+    expect(second.res.headers.get("location")).toBeNull();
+    expect((await second.mfa({ kind: "code", code: await hotp(secret, step) })).status).toBe(401); // already used
+    const signedIn = await second.mfa({ kind: "code", code: await hotp(secret, step + 1) });
+    expect((await get(env, "/api/me", await second.exchange(signedIn))).status).toBe(200);
   });
 
   it("can still be renamed in display and have its settings tuned", async () => {

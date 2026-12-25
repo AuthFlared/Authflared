@@ -36,8 +36,10 @@ export async function seedAdmin(env: Env, { email = ADMIN_EMAIL, status = "activ
   return id;
 }
 
-/** The token response for a fresh sign-in of `email` as the admin console. */
-export async function signIn(env: Env, email = ADMIN_EMAIL): Promise<{ access_token: string; refresh_token: string }> {
+type Tokens = { access_token: string; refresh_token: string };
+
+/** Submits an administrator's password. `mfa` posts the second step; `redeem` and `exchange` swap the final redirect for tokens. */
+export async function passwordStep(env: Env, email = ADMIN_EMAIL) {
   const verifier = randomToken(32);
   const query = new URLSearchParams({
     response_type: "code",
@@ -50,32 +52,46 @@ export async function signIn(env: Env, email = ADMIN_EMAIL): Promise<{ access_to
   });
   const page = await app.request(`${ORIGIN}/realms/master/oauth/authorize?${query}`, {}, env);
   const session = /af_login=([^;]+)/.exec(page.headers.get("set-cookie") ?? "")?.[1] ?? "";
-  const login = await app.request(
-    `${ORIGIN}/realms/master/oauth/login`,
-    {
-      method: "POST",
-      headers: { "content-type": FORM, cookie: `af_login=${session}` },
-      body: new URLSearchParams({ session, email, password: ADMIN_PASSWORD }),
-    },
-    env,
-  );
-  const code = new URL(login.headers.get("location")!).searchParams.get("code")!;
-  const res = await app.request(
-    `${ORIGIN}/realms/master/oauth/token`,
-    {
-      method: "POST",
-      headers: { "content-type": FORM },
-      body: new URLSearchParams({
-        grant_type: "authorization_code",
-        code,
-        redirect_uri: REDIRECT,
-        client_id: "admin-console",
-        code_verifier: verifier,
-      }),
-    },
-    env,
-  );
-  return (await res.json()) as { access_token: string; refresh_token: string };
+  const post = (path: "login" | "mfa", fields: Record<string, string>) =>
+    app.request(
+      `${ORIGIN}/realms/master/oauth/${path}`,
+      {
+        method: "POST",
+        headers: { "content-type": FORM, cookie: `af_login=${session}` },
+        body: new URLSearchParams({ session, ...fields }),
+      },
+      env,
+    );
+  const redeem = async (redirect: Response) => {
+    const res = await app.request(
+      `${ORIGIN}/realms/master/oauth/token`,
+      {
+        method: "POST",
+        headers: { "content-type": FORM },
+        body: new URLSearchParams({
+          grant_type: "authorization_code",
+          code: new URL(redirect.headers.get("location")!).searchParams.get("code")!,
+          redirect_uri: REDIRECT,
+          client_id: "admin-console",
+          code_verifier: verifier,
+        }),
+      },
+      env,
+    );
+    return (await res.json()) as Tokens;
+  };
+  return {
+    res: await post("login", { email, password: ADMIN_PASSWORD }),
+    mfa: (fields: Record<string, string>) => post("mfa", fields),
+    redeem,
+    exchange: async (redirect: Response) => `Bearer ${(await redeem(redirect)).access_token}`,
+  };
+}
+
+/** The token response for a fresh sign-in of `email` as the admin console, with a password only. */
+export async function signIn(env: Env, email = ADMIN_EMAIL): Promise<Tokens> {
+  const { res, redeem } = await passwordStep(env, email);
+  return redeem(res);
 }
 
 const cache = new WeakMap<Env, string>();

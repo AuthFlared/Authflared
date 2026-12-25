@@ -45,8 +45,7 @@ export const realmRoutes = createApp()
     const patch = c.req.valid("json");
     const current = await c.var.repositories.realms.getByName(name);
     if (!current) return c.json(notFound(name), 404);
-    if (name === MASTER_REALM && (patch.status === "disabled" || patch.requireMfa))
-      return c.json(masterProtected("disabled or set to require MFA"), 409);
+    if (name === MASTER_REALM && patch.status === "disabled") return c.json(masterProtected("disabled"), 409);
     const idle = patch.sessionIdleTimeout ?? current.sessionIdleTimeout;
     const max = patch.sessionMaxLifetime ?? current.sessionMaxLifetime;
     if (idle > max)

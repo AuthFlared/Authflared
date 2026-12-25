@@ -5,6 +5,11 @@ project will follow [Semantic Versioning](https://semver.org/) from its first ta
 
 ## [Unreleased]
 
+### Added
+
+- Administrators can be required to use a second factor: turn on **Require multi-factor authentication** in the `master` realm's
+  settings. Each enrolls at their next sign-in. Off by default.
+
 ## [0.2.0] - 2026-12-23
 
 Every optional feature that the OpenID Foundation's Basic OP conformance tests warned about or skipped.
