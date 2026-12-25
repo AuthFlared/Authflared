@@ -54,6 +54,7 @@ describe("data access boundaries", () => {
     auditEvents: "repositories/audit-events",
     mfaFactors: "repositories/mfa",
     mfaRecoveryCodes: "repositories/mfa",
+    passkeys: "repositories/passkeys",
     ssoSessions: "repositories/sso-sessions",
     roles: "repositories/roles",
     userRoles: "repositories/roles",
