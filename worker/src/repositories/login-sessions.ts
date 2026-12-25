@@ -133,6 +133,33 @@ export class LoginSessionRepository extends ScopedRepository {
     return cleared.length === 1 ? { idpId: row.idpId, nonce: row.nonce, verifier: row.verifier } : null;
   }
 
+  /** Remembers the passkey challenge this attempt is waiting for. A new one replaces the one before it. */
+  async setPasskeyChallenge(token: string, challenge: string, now = nowSeconds()): Promise<boolean> {
+    const result = await this.orm
+      .update(loginSessions)
+      .set({ passkeyChallenge: challenge })
+      .where(
+        this.inRealm(loginSessions, eq(loginSessions.id, await sha256Hex(token)), gt(loginSessions.expiresAt, now)),
+      );
+    return result.meta.changes === 1;
+  }
+
+  /** Takes the challenge back, once: of two requests answering it, only one gets it. Null when there is none or it expired. */
+  async consumePasskeyChallenge(token: string, now = nowSeconds()): Promise<string | null> {
+    const id = await sha256Hex(token);
+    const [row] = await this.orm
+      .select({ challenge: loginSessions.passkeyChallenge })
+      .from(loginSessions)
+      .where(this.inRealm(loginSessions, eq(loginSessions.id, id), gt(loginSessions.expiresAt, now)));
+    if (!row?.challenge) return null;
+    const cleared = await this.orm
+      .update(loginSessions)
+      .set({ passkeyChallenge: null })
+      .where(this.inRealm(loginSessions, eq(loginSessions.id, id), eq(loginSessions.passkeyChallenge, row.challenge)))
+      .returning({ id: loginSessions.id });
+    return cleared.length === 1 ? row.challenge : null;
+  }
+
   async setStage(token: string, stage: MfaStage): Promise<void> {
     await this.orm
       .update(loginSessions)

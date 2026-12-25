@@ -134,6 +134,8 @@ export const loginSessions = sqliteTable("login_sessions", {
   idpState: text("idp_state"),
   idpNonce: text("idp_nonce"),
   idpVerifier: text("idp_verifier"),
+  // migrations/0024_passkeys.sql
+  passkeyChallenge: text("passkey_challenge"),
   // migrations/0023_requested_claims.sql
   claims: text("claims", { mode: "json" }).$type<RequestedClaims>(),
 });
@@ -282,6 +284,20 @@ export const mfaRecoveryCodes = sqliteTable("mfa_recovery_codes", {
   userId: text("user_id").notNull(),
   codeHash: text("code_hash").notNull(),
   usedAt: seconds("used_at"),
+  createdAt: createdAt(),
+});
+
+// migrations/0024_passkeys.sql
+export const passkeys = sqliteTable("passkeys", {
+  id: text("id").primaryKey(),
+  realmId: text("realm_id").notNull(),
+  userId: text("user_id").notNull(),
+  credentialId: text("credential_id").notNull(),
+  publicKey: text("public_key").notNull(),
+  counter: integer("counter").notNull().default(0),
+  transports: text("transports", { mode: "json" }).$type<string[]>().notNull().default([]),
+  synced: flag("synced").notNull().default(false),
+  lastUsedAt: seconds("last_used_at"),
   createdAt: createdAt(),
 });
 
